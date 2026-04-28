@@ -16,60 +16,64 @@ Formal time and space complexity analysis for all LIRiAP algorithms.
 | p | Brent objective evaluations (maxiter=60 where explicitly set) |
 | t | Stage 4-5 angle trials per candidate (<=4 in BCRS, <=2 in BCRS Fast) |
 | X, Y | Unique boundary x/y coordinates after rotation (BCRS grid lines) |
-| nu | BCRS cell count: (|X| - 1) * (|Y| - 1), max 89401 (300x300) |
+| nu | BCRS cell count: (X-1) * (Y-1), max 89401 (300x300) |
 
 ## Primitive Solver Costs
 
 ### Uniform Grid Solver
-`T_grid(g) = O(g^2)`, `M_grid(g) = O(g^2)`
+```
+T_grid(g) = O(g^2), M_grid(g) = O(g^2)
+```
 
 ### BCRS Variable-Pitch Solver
-`T_bcrs = O(n log n + nu)`, `M_bcrs = O(n + nu)`
-
-Implementation guard: if |X| > 300 or |Y| > 300, BCRS is skipped (seed fallback).
+```
+T_bcrs = O(n log n + nu), M_bcrs = O(n + nu)
+```
+Implementation guard: if X > 300 or Y > 300, BCRS is skipped (seed fallback).
 
 ### CABF Expansion
-`T_cabf = O(n)`
-
+```
+T_cabf = O(n)
+```
 Bounded iteration counts; worst-case geometric predicate cost.
 
 ### Certification + Best-Effort Shrink
-`T_cert = O(n)`, `T_shrink = O(n)`
+```
+T_cert = O(n), T_shrink = O(n)
+```
 
 ### Axis-Aligned Solvers (Alt/Amenta, Daniels et al.)
-`T_axis = O(n^2)`, `M_axis = O(n^2)`
+```
+T_axis = O(n^2), M_axis = O(n^2)
+```
 
 ## Per-Feature Complexity
 
 ### Generic Pipeline
-```
 T_feature = T_angles + T_stage1 + T_refine + T_cert/fallback
-```
 
 ### BCRS-Family
-```
 T_feature,BCRS = T_angles + T_stage1 + T_refine + T_expand + T_cert/fallback
-```
 
 ## Algorithm Worst-Case Complexity
 
 | Algorithm | Time (single feature) | Memory |
 |-----------|----------------------|--------|
-| Approximation Standard | O(n + (m+s180)g_coarse^2 + (p+1)g_fine^2) | O(max(g_coarse^2, g_fine^2)) |
+| Approximation Standard | O(n + (m+s180)*g_coarse^2 + (p+1)*g_fine^2) | O(max(g_coarse^2, g_fine^2)) |
 | Approximation Fast | Same as Standard (batch changes constants) | Same |
-| Contained Standard | O(n + (m+s90)g_coarse^2 + k((p+2)g_fine^2 + n)) | O(max(g_coarse^2, g_fine^2)) |
-| Contained Fast | O(n + (m+s90)g_coarse^2 + k(pg_coarse^2 + g_fine^2 + n)) | O(max(g_coarse^2, g_fine^2)) |
-| BCRS | O(n + (m+s90)g_coarse^2 + k(pg_coarse^2 + t(g_fine^2 + n log n + nu + n) + n)) | O(max(g_fine^2, nu)) |
-| BCRS Fast | O(n + (m+s90)g_coarse^2 + k((p+4)g_coarse^2 + t(n log n + nu + n) + n)), t<=2 | O(max(g_coarse^2, nu)) |
+| Contained Standard | O(n + (m+s90)*g_coarse^2 + k*((p+2)*g_fine^2 + n)) | O(max(g_coarse^2, g_fine^2)) |
+| Contained Fast | O(n + (m+s90)*g_coarse^2 + k*(p*g_coarse^2 + g_fine^2 + n)) | O(max(g_coarse^2, g_fine^2)) |
+| BCRS | O(n + (m+s90)*g_coarse^2 + k*(p*g_coarse^2 + t*(g_fine^2 + n log n + nu + n) + n)) | O(max(g_fine^2, nu)) |
+| BCRS Fast | O(n + (m+s90)*g_coarse^2 + k*((p+4)*g_coarse^2 + t*(n log n + nu + n) + n)), t<=2 | O(max(g_coarse^2, nu)) |
 | Axis-Aligned LIR | O(n^2) | O(n^2) |
 
 ## Fast Variant Speedup
 
 ### Contained
-Delta approx: `p * (g_fine^2 - g_coarse^2)` saved per candidate
+Delta approx: p * (g_fine^2 - g_coarse^2) saved per candidate
 
 ### BCRS
-Delta approx: `(4-2)(n log n + nu) + 4g_fine^2 - 4g_coarse^2`
+Delta approx: (4-2)*(n log n + nu) + 4*g_fine^2 - 4*g_coarse^2
 
 ## Default Parameter Operation Model
 
@@ -89,9 +93,9 @@ Derived values: s180 = 36, s90 = 18, 40^2 = 1600, 100^2 = 10000, 120^2 = 14400
 | Approximation Standard/Fast | (10+36)*1600 + (60+1)*10000 = 683,600 |
 | Contained Standard | (12+18)*1600 + 3*(60+2)*14400 = 2,726,400 |
 | Contained Fast | (12+18)*1600 + 3*(60*1600 + 14400) = 379,200 |
-| BCRS | (12+18)*1600 + 3*(60*1600 + 4*(14400 + 89401)) ≈ 1,581,612 |
-| BCRS Fast | (12+18)*1600 + 3*((60+4)*1600 + 2*89401) ≈ 891,606 |
-| Axis-Aligned LIR | O(n^2) — depends on vertex count, not grid resolution |
+| BCRS | (12+18)*1600 + 3*(60*1600 + 4*(14400 + 89401)) = 1,581,612 |
+| BCRS Fast | (12+18)*1600 + 3*((60+4)*1600 + 2*89401) = 891,606 |
+| Axis-Aligned LIR | O(n^2) - depends on vertex count, not grid resolution |
 
 Note: These are complexity-weighted operation counts, not wall-clock predictions.
 
@@ -106,11 +110,11 @@ Using baseline 5406-feature wall times (N_WORKERS=1, no chunking):
 | BCRS Fast vs BCRS | Fast should be lower | 445.01s < 772.05s | Consistent |
 | Contained Standard vs BCRS | Model estimate favors BCRS | 574.13s < 772.05s | Mismatch |
 
-The model captures intra-family speed relations well. Cross-family ordering can vary due to solver semantics, settings, and constant factors not captured by asymptotic terms.
+The model captures intra-family speed relations well; cross-family ordering can vary due to solver semantics, settings, and constant factors not captured by asymptotic terms.
 
 ## Scaling Behavior
 
-### Observed Scaling Exponents (5406 features / 290 features ≈ 18.65x)
+### Observed Scaling Exponents (5406 features / 290 features = 18.65x)
 
 | Algorithm | 1 Worker | 12 Workers |
 |-----------|----------|------------|
