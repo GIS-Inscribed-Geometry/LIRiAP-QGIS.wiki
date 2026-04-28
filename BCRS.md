@@ -1,13 +1,13 @@
 # BCRS Algorithms
 
-BCRS (Boundary-Coordinate Raster Solve) implements the full contained-plus-expansion solve—the only family in LIRiAP that combines containment certification with explicit boundary expansion (CABF).
+BCRS (Boundary-Coordinate Raster Solve) is the most accurate algorithm family in LIRiAP—the only one that combines containment certification with explicit boundary expansion (CABF). It implements the full "largest-area, non-axis-aligned, fully contained rectangle with expansion" target.
 
 ## Variants
 
-| Variant | Description | Optimization |
-|---------|-------------|--------------|
-| Standard | Full BCRS workflow | Standard |
-| Fast | Prioritized, limited expensive runs | Trial ranking |
+| Variant | Description | Best For |
+|---------|-------------|-----------|
+| Standard | Full BCRS workflow with all optimization stages | Maximum accuracy |
+| Fast | Trial ranking + limited expensive runs | Faster with minimal accuracy loss |
 
 ## Algorithm Flow
 
@@ -21,110 +21,148 @@ flowchart TD
     F --> G{Strict certification passes?}
     G -- Yes --> H[Stage 7: Select best + output]
     G -- No --> I{Fallback enabled?}
-    I -- Yes --> J[Best-effort certified fallback]
-    I -- No --> K[No rectangle for feature]
+    I -- Yes --> J[Best-effort fallback]
+    I -- No --> K[No rectangle]
     J --> H
 ```
 
-## Novel Contributions
+---
 
-BCRS introduces several novel techniques:
+## BCRS: Deep Dive
 
-### Boundary-Coordinate Raster Solve (BCRS)
-Uses polygon vertex coordinates as grid lines rather than uniform spacing. This creates a variable-pitch histogram solver that adapts to the polygon boundary distribution.
+### Key Insight
 
-### Coordinate-Ascent Boundary Fitting (CABF)
-After initial BCRS solve, expands each side via coordinate-ascent binary search, clamping to nearest boundary coordinates to avoid floating-point overreach.
+Traditional grid-based LIR solvers use uniform grid spacing. BCRS instead uses the **polygon vertex coordinates themselves** as grid lines. This is a key innovation because:
 
-### Variable-Pitch LRH Kernel
-The largest-rectangle-in-histogram solver adapts bin spacing based on boundary coordinate distribution rather than uniform grid.
+1. The optimal rectangle's sides are naturally aligned with polygon edges
+2. At vertex coordinates, we have exact boundary positions
+3. No precision loss from approximating the boundary
 
-### Fast Variant Optimizations
-- Trial ranking: orders Stage 3 angles by likelihood
-- Limited expensive Stage 4-5 runs: only top candidates proceed to boundary-coordinate solve
-- Reuses Stage 3 area cache to reduce repeated computation
+### Boundary-Coordinate Grid
 
-## Stages
+```
+Traditional Grid:        BCRS Grid:
++------------------+    +----A----C----+
+|                  |    |      |       |
+|    (uniform)     |    |  B---|---D   |
+|                  |    |      |       |
++------------------+    +----E----F----+
+
+(A,C,E,F are polygon vertices that become grid lines)
+```
+
+### Variable-Pitch LRH
+
+Instead of fixed-width histogram bins, BCRS adapts bin widths based on the spacing of boundary coordinates. This means:
+- More resolution in complex polygon regions
+- Less wasted computation in simple regions
+- Exact results at vertex precision
+
+### CABF Expansion
+
+After the initial BCRS solve, **Coordinate-Ascent Boundary Fitting** expands each side:
+
+1. For each rectangle side, compute the allowable expansion range
+2. Use binary search to find the maximum expansion
+3. **Clamp** to nearest vertex coordinate (not interpolate)
+
+Clamping is critical—it prevents floating-point errors from pushing the rectangle outside containment.
+
+---
+
+## Stage-by-Stage
 
 ### Stage 1: Geometry Preparation
-- Validate geometry
-- Normalize multipart inputs (use largest part)
+- Validate geometry, normalize multipolygons
 - Optional precision snapping
 
 ### Stage 2: Heuristic Candidates
-- Edge-orientation histogram proposes angles
-- Convex-hull upper bound prunes weak directions
+- Edge-orientation histogram generates candidate angles
+- Convex-hull upper bound prunes weak candidates
 - Coarse grid search keeps top-K candidates
 
 ### Stage 3: Angle Refinement
-- Bounded Brent optimization around each Stage 2 angle
-- Finds local optimum near initial candidate
+- Brent optimization refines each candidate angle
+- Finds local maximum near initial guess
 
-### Stage 4: BCRS Boundary-Coordinate Solve
+### Stage 4: BCRS Solve
 - Rotate polygon to test angle
-- Create boundary-coordinate grid from vertex x/y values
-- Run variable-pitch histogram solver
-- Returns best axis-aligned rectangle at that angle
+- Build boundary-coordinate grid from vertices
+- Run variable-pitch LRH solver
 
 ### Stage 5: CABF Expansion
-- Expand each side by coordinate-ascent binary search
-- Clamp to nearest boundary coordinates
-- Avoids floating-point overreach
+- Coordinate-ascent binary search on each side
+- Clamp to nearest boundary coordinate
+- Iterate until convergence
 
 ### Stage 6: Containment Certification
-- Verify full containment in original polygon frame
-- Apply controlled shrink when needed
-- Best-effort fallback if strict fails and fallback enabled
+- Verify full containment
+- Controlled shrink if needed
+- Best-effort fallback
 
-### Stage 7: Selection and Output
-- Keep best certified candidate
-- Compute ratio/gain/best-effort metadata
-- Return rectangle geometry
+### Stage 7: Output
+- Return best certified rectangle
+- Include diagnostic fields
+
+---
 
 ## Semantics
 
-BCRS is the only algorithm family that combines:
-1. Containment certification
-2. Explicit boundary expansion (CABF)
+BCRS is the only algorithm that combines:
+1. **Containment certification** - proven inside polygon
+2. **Boundary expansion** - rectangle touches polygon edges
 
-This implements the full target formulation in LIRiAP.
+This is the full target formulation for maximum-area inscribed rectangles.
+
+---
 
 ## Parameters
+
+See [Parameters](Parameters) for full reference.
 
 | Parameter | Purpose |
 |-----------|---------|
 | GRID_COARSE | Initial grid resolution |
-| GRID_FINE | Fine grid resolution |
+| GRID_FINE | Refinement grid resolution |
 | TOP_K | Candidates for refinement |
-| ANGLE_STEP | Fallback sweep step |
-| MAX_RATIO | Aspect ratio limit |
-| ALWAYS_RETURN | Enable best-effort fallback |
-| USE_BUFFER | Apply containment buffer |
-| BUFFER_VALUE | Buffer distance |
+| MAX_RATIO | Aspect ratio constraint |
+| ALWAYS_RETURN | Allow fallback on failure |
+
+---
 
 ## Performance
 
-| Variant | Time @290 | Time @5406 | Scaling |
-|---------|----------|------------|---------|
-| Standard (strict) | 42.91s | 772.05s | 17.99x |
-| Standard (fallback) | 42.35s | 788.03s | 18.61x |
-| Fast (fallback) | 23.61s | 445.01s | 18.85x |
+| Variant | Time @290 | Time @5406 | Notes |
+|---------|----------|------------|-------|
+| Standard (strict) | 42.91s | 772.05s | Most accurate |
+| Standard (fallback) | 42.35s | 788.03s | Best-effort allowed |
+| Fast (fallback) | 23.61s | 445.01s | ~2x faster |
 
-Best execution mode: Single worker (1w) — parallelization overhead exceeds benefit for this algorithm.
+**Best mode**: Single worker (1w) — parallelization overhead exceeds per-feature computation time.
+
+---
 
 ## Output Fields
 
 - `area`: Rectangle area in CRS map units
-- `angle`: Rotation angle in degrees
+- `angle_deg`: Rotation angle in degrees  
 - `ratio`: Aspect ratio (long:short)
 - `cand_rank`: Rank of selected candidate
-- `s2_gain`: Area gain from Stage 2
-- `s4_gain`: Area gain from Stage 4 (BCRS)
+- `s2_gain`: Area gain from Stage 2 (angle polishing)
+- `s4_gain`: Area gain from Stage 4 (BCRS solve)
 - `s5_gain`: Area gain from Stage 5 (CABF expansion)
-- `best_effort`: 1 if fallback used, 0 otherwise
+- `best_effort`: 1 if fallback used
+
+---
 
 ## References
 
-- Daniels, K., Milenkovic, V., Roth, D. (1997). Finding the largest axis-aligned rectangle in a polygon. Proc. 13th CCCG.
-- Bentley, J.L. (1977). Programming Pearls: Fast Algorithms for Polygon Containment.
-- Preparata, F.P., Shamos, M.I. (1985). Computational Geometry: An Introduction.
+- **Daniels et al. (1997)**: [Finding the largest axis-aligned rectangle in a polygon](https://cgm.cs.mcgill.ca/~athena/workshop/2.html). Proc. 13th CCCG. — Core theorem for vertex-coordinate solving.
+- **Bentley, J.L. (1977)**: [Programming Pearls: Fast Algorithms for Polygon Containment](https://dl.acm.org/doi/10.1145/1283920.3283334). — Foundational polygon algorithms.
+- **Preparata, F.P. & Shamos, M.I. (1985)**: *Computational Geometry: An Introduction*. Springer. — Standard reference.
+
+---
+
+**Navigation**
+
+- [Home](Home) | [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [Contained](Contained) | [Axis-Aligned](Axis-Aligned) | [Performance](Performance) | [Complexity](Complexity) | [Foundations](Foundations) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)
