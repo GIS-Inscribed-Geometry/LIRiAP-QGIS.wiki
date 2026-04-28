@@ -91,3 +91,9 @@ Note: BCRS and Axis-Aligned show negative speedup (slower with multithreading) d
 | Exact axis-aligned solution | Axis-Aligned LIR (1w) |
 | Guaranteed containment | Contained Fast (12w) |
 | Maximum accuracy (rotated) | BCRS Fast (1w) |
+
+---
+
+**Navigation**
+
+- [Home](Home) | [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [Contained](Contained) | [BCRS](BCRS) | [Axis-Aligned](Axis-Aligned) | [Complexity](Complexity) | [Foundations](Foundations) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)
