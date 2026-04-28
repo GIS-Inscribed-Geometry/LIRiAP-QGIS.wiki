@@ -72,4 +72,20 @@ Or enable `AUTO_INSTALL_NUMBA` in algorithm settings.
 
 ---
 
-*See also: [Home](Home) | [Algorithms](Algorithms) | [Parameters](Parameters) | [Usage](Usage)*
+**Navigation**
+
+- [Home](Home)
+- [Installation](Installation)
+- [Algorithms](Algorithms)
+  - [Approximation](Approximation)
+  - [Contained](Contained)
+  - [BCRS](BCRS)
+  - [Axis-Aligned](Axis-Aligned)
+- Theory
+  - [Complexity](Complexity)
+  - [Foundations](Foundations)
+  - [Performance](Performance)
+- Reference
+  - [Parameters](Parameters)
+  - [Folder Layout](Folder-Layout)
+  - [Usage](Usage)

@@ -46,4 +46,18 @@ Given an input polygon, find a large non-axis-aligned interior rectangle. Four p
 
 **Navigation**
 
-- [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [Contained](Contained) | [BCRS](BCRS) | [Axis-Aligned](Axis-Aligned) | [Performance](Performance) | [Complexity](Complexity) | [Foundations](Foundations) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)
+- [Home](Home)
+- [Installation](Installation)
+- [Algorithms](Algorithms)
+  - [Approximation](Approximation)
+  - [Contained](Contained)
+  - [BCRS](BCRS)
+  - [Axis-Aligned](Axis-Aligned)
+- Theory
+  - [Complexity](Complexity)
+  - [Foundations](Foundations)
+  - [Performance](Performance)
+- Reference
+  - [Parameters](Parameters)
+  - [Folder Layout](Folder-Layout)
+  - [Usage](Usage)
