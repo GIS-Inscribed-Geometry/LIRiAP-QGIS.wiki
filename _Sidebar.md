@@ -1,0 +1,15 @@
+# Navigation
+
+- [Home](Home)
+- [Algorithms](Algorithms)
+  - [Approximation](Approximation)
+  - [Contained](Contained)
+  - [BCRS](BCRS)
+  - [Axis-Aligned](Axis-Aligned)
+- [Theory]()
+  - [Complexity](Complexity)
+  - [Foundations](Foundations)
+- [Reference]()
+  - [Parameters](Parameters)
+  - [Folder Layout](Folder-Layout)
+  - [Usage](Usage)
