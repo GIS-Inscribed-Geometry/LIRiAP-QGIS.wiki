@@ -33,8 +33,7 @@ Each algorithm has a QGIS Processing wrapper that:
 |------|-----------|
 | `approximation_standard_algorithm.py` | Approximation Standard |
 | `approximation_fast_algorithm.py` | Approximation Fast |
-| `contained_standard_algorithm.py` | Contained Standard |
-| `contained_fast_algorithm.py` | Contained Fast |
+| `skeleton_algorithm.py` | Skeleton (medial-axis skeleton) |
 | `bcrs_algorithm.py` | BCRS |
 | `bcrs_fast_algorithm.py` | BCRS Fast |
 | `axis_aligned_lir_algorithm.py` | Axis-Aligned LIR |
@@ -50,9 +49,8 @@ Geometry solvers independent of QGIS/Qt runtime:
 |------|--------|
 | `approximation_standard_worker.py` | Approximation geometric search |
 | `approximation_fast_worker.py` | Approximation with slice execution |
-| `contained_standard_worker.py` | Contained Stage 1-4 |
-| `contained_fast_worker.py` | Contained with optimizations |
-| `bcrs_worker.py` | BCRS Stage 1-7 with CABF |
+| `skeleton_worker.py` | Skeleton with SDF expansion |
+| `bcrs_worker.py` | BCRS with boundary expansion |
 | `bcrs_fast_worker.py` | BCRS with trial ranking |
 | `axis_aligned_lir_worker.py` | Exact axis-aligned solvers |
 
@@ -106,8 +104,8 @@ sys.path.insert(0, 'LIRiAP_pack')
 # Approximation
 from approximation_standard_worker import worker_process_feature
 
-# Contained
-from contained_standard_worker import worker_process_feature
+# Skeleton
+from skeleton_worker import _worker_process_feature
 
 # BCRS
 from bcrs_worker import worker_process_feature

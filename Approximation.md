@@ -66,7 +66,7 @@ flowchart TD
 **Approximation algorithms are NOT strict containment solvers.** The rectangle can violate containment in difficult cases. Use these for:
 - Quick candidate finding
 - Exploratory analysis
-- Initial screening before using Contained/BCRS
+- Initial screening before using Skeleton/BCRS
 
 ## Parameters
 

@@ -78,7 +78,7 @@ Or enable `AUTO_INSTALL_NUMBA` in algorithm settings.
 - [Installation](Installation)
 - [Algorithms](Algorithms)
   - [Approximation](Approximation)
-  - [Contained](Contained)
+  - [Skeleton](Skeleton)
   - [BCRS](BCRS)
   - [Axis-Aligned](Axis-Aligned)
 - Theory

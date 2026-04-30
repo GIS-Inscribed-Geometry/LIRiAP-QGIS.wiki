@@ -55,38 +55,21 @@ job_array = [
 results, _ = process_slice(job_array, 0, len(job_array), params)
 ```
 
-## Contained Standard
+## Skeleton
 
 ```python
-from contained_standard_worker import process_feature
+from skeleton_worker import _worker_process_feature
 from shapely.wkb import dumps as wkb_dumps
 
 polygon = Polygon([(0,0), (10,0), (10,5), (5,5), (5,10), (0,10)])
 wkb_bytes = bytes(wkb_dumps(polygon))
 
-params = (
-    40,          # grid_coarse
-    120,         # grid_fine
-    5.0,         # angle_step
-    3,           # top_k
-    1.6,         # max_ratio
-    True,        # always_return
-    False,       # use_buffer
-    -0.5,        # buffer_value
-)
+# Parameters: (feat_id, wkb, angle_step, grid_coarse, grid_fine, max_ratio, buf_enabled, buf_value, top_k, always_return)
+args = (1, wkb_bytes, 5.0, 40, 40, 0.0, False, 0.0, 5, True)
 
-result = process_feature((1, wkb_bytes, *params))
+result = _worker_process_feature(args)
 
-# Result: (feat_id, wkt, area, angle, ratio, cand_rank, s2_gain, best_effort) or None
-```
-
-## Contained Fast
-
-```python
-from contained_fast_worker import process_feature
-
-# Same interface as Contained Standard
-result = process_feature((1, wkb_bytes, *params))
+# Result: (feat_id, wkt, area, angle, ratio, rank, s2_gain, best_effort) or None
 ```
 
 ## BCRS
@@ -226,8 +209,7 @@ Always check for `None` before accessing results.
 |-----------|---------------|----------------|
 | Approx Standard | 6 | grid_coarse, grid_fine, angle_step, max_ratio |
 | Approx Fast | 6 | Same as Standard |
-| Contained Standard | 8 | + top_k, always_return, use_buffer, buffer_value |
-| Contained Fast | 8 | Same as Standard |
-| BCRS | 8 | Same as Contained |
-| BCRS Fast | 8 | Same as BCRS |
+| Skeleton | 10 | top_k, angle_step, grid_coarse, grid_fine, max_ratio, buf_enabled, buf_value, always_return |
+| BCRS | 10 | Same as Skeleton |
+| BCRS Fast | 10 | Same as Skeleton |
 | Axis-Aligned | 6 | axis_angle, grid_fine, max_ratio, use_buffer, buffer_value, always_return |

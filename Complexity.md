@@ -10,7 +10,7 @@ Formal time and space complexity analysis for all LIRiAP algorithms.
 | g_coarse | Coarse grid size (GRID_COARSE) |
 | g_fine | Fine grid size (GRID_FINE) |
 | k | Candidate count kept for refinement (TOP_K) |
-| m | Edge-guided initial angle candidates (<=12 in Contained/BCRS, <=10 in Approximation) |
+| m | Edge-guided initial angle candidates (<=12 in Skeleton/BCRS, <=10 in Approximation) |
 | s90 | Fallback sweep size: ceil(90 / a), where a = ANGLE_STEP |
 | s180 | Approximation fallback sweep size: ceil(180 / a) |
 | p | Brent objective evaluations (maxiter=60 where explicitly set) |
@@ -50,18 +50,17 @@ $$T_{feature,BCRS} = T_{angles} + T_{stage1} + T_{refine} + T_{expand} + T_{cert
 |-----------|----------------------|--------|
 | Approximation Standard | O(n + (m+s180)g_coarse^2 + (p+1)g_fine^2) | O(max(g_coarse^2, g_fine^2)) |
 | Approximation Fast | Same as Standard | Same |
-| Contained Standard | O(n + (m+s90)g_coarse^2 + k((p+2)g_fine^2 + n)) | O(max(g_coarse^2, g_fine^2)) |
-| Contained Fast | O(n + (m+s90)g_coarse^2 + k(pg_coarse^2 + g_fine^2 + n)) | O(max(g_coarse^2, g_fine^2)) |
+| Skeleton | O(n + (m+s90)g_coarse^2 + k(pg_coarse^2 + n log n + n)) | O(max(g_coarse^2, g_fine^2)) |
 | BCRS | O(n + (m+s90)g_coarse^2 + k(pg_coarse^2 + t(g_fine^2 + n log n + nu + n) + n)) | O(max(g_fine^2, nu)) |
 | BCRS Fast | O(n + (m+s90)g_coarse^2 + k((p+4)g_coarse^2 + t(n log n + nu + n) + n)), t<=2 | O(max(g_coarse^2, nu)) |
 | Axis-Aligned LIR | O(n^2) | O(n^2) |
 
 ## Fast Variant Speedup
 
-**Contained**  
+**Skeleton**  
 $$\Delta \approx p(g_{fine}^2 - g_{coarse}^2)$$ per candidate saved
 
-**BCRS**  
+**BCRS (historical)**  
 $$\Delta \approx (4-2)(n \log n + \nu) + 4g_{fine}^2 - 4g_{coarse}^2$$
 
 ## Default Parameters
@@ -69,7 +68,8 @@ $$\Delta \approx (4-2)(n \log n + \nu) + 4g_{fine}^2 - 4g_{coarse}^2$$
 | Family | g_coarse | g_fine | k | ANGLE_STEP |
 |--------|----------|--------|---|------------|
 | Approximation | 40 | 100 | 1 | 5 |
-| Contained/BCRS | 40 | 120 | 3 | 5 |
+| Skeleton | 40 | 40 | 5 | 5 |
+| BCRS (historical) | 40 | 120 | 3 | 5 |
 
 Derived: s180=36, s90=18, 40^2=1600, 100^2=10000, 120^2=14400
 
@@ -78,9 +78,8 @@ Derived: s180=36, s90=18, 40^2=1600, 100^2=10000, 120^2=14400
 | Algorithm | Grid Units |
 |-----------|-------------|
 | Approx Standard/Fast | (10+36)x1600 + (60+1)x10000 = 683,600 |
-| Contained Standard | (12+18)x1600 + 3x(60+2)x14400 = 2,726,400 |
-| Contained Fast | (12+18)x1600 + 3x(60x1600 + 14400) = 379,200 |
-| BCRS | (12+18)x1600 + 3x(60x1600 + 4x(14400 + 89401)) = 1,581,612 |
+| Skeleton | (12+18)x1600 + 3x(40x1600 + 40x40 + n log n) = TBD |
+| BCRS (historical) | (12+18)x1600 + 3x(60x1600 + 4x(14400 + 89401)) = 1,581,612 |
 | BCRS Fast | (12+18)x1600 + 3x((60+4)x1600 + 2x89401) = 891,606 |
 | Axis-Aligned LIR | O(n^2) |
 
@@ -91,7 +90,7 @@ Using baseline 5406-feature wall times (N_WORKERS=1):
 | Comparison | Expected | Measured | Result |
 |------------|----------|----------|--------|
 | Approx Fast vs Standard | ~equal | 125.93s vs 127.25s | Consistent |
-| Contained Fast vs Standard | Fast < Std | 226.05s < 574.13s | Consistent |
+| Skeleton vs BCRS | TBD | TBD | TBD |
 | BCRS Fast vs BCRS | Fast < Std | 445.01s < 772.05s | Consistent |
 
 The model captures intra-family speed relations well.
@@ -104,4 +103,4 @@ All scaling exponents ~1.0 (linear). BCRS and Axis-Aligned show negative speedup
 
 **Navigation**
 
-- [Home](Home) | [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [Contained](Contained) | [BCRS](BCRS) | [Axis-Aligned](Axis-Aligned) | [Performance](Performance) | [Foundations](Foundations) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)
+- [Home](Home) | [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [Skeleton](Skeleton) | [BCRS](BCRS) | [Axis-Aligned](Axis-Aligned) | [Performance](Performance) | [Foundations](Foundations) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)

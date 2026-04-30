@@ -13,10 +13,10 @@ Complete parameter reference for all LIRiAP algorithms.
 ### Search Control
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| GRID_COARSE | Integer | 40 | Initial grid resolution for coarse search (Approximation, Contained, BCRS) |
+| GRID_COARSE | Integer | 40 | Initial grid resolution for coarse search (Approximation, Skeleton, BCRS) |
 | GRID_FINE | Integer | 100/120 | Fine grid resolution for refinement |
 | ANGLE_STEP | Double | 5.0 | Fallback sweep angle step in degrees |
-| TOP_K | Integer | 3 | Number of angle candidates to keep for refinement (Contained, BCRS) |
+| TOP_K | Integer | 3 | Number of angle candidates to keep for refinement (Skeleton, BCRS) |
 
 ### Constraint
 | Parameter | Type | Default | Description |
@@ -48,8 +48,7 @@ Complete parameter reference for all LIRiAP algorithms.
 |-----------|-------------|-----------|-------|------------|
 | Approx Standard | 40 | 100 | 1 | 5.0 |
 | Approx Fast | 40 | 100 | 1 | 5.0 |
-| Contained Standard | 40 | 120 | 3 | 5.0 |
-| Contained Fast | 40 | 120 | 3 | 5.0 |
+| Skeleton | 40 | 40 | 5 | 5.0 |
 | BCRS | 40 | 120 | 3 | 5.0 |
 | BCRS Fast | 40 | 120 | 3 | 5.0 |
 | Axis-Aligned | N/A | 120 (fallback) | N/A | N/A |
@@ -95,7 +94,7 @@ Complete parameter reference for all LIRiAP algorithms.
 | angle | double | Rotation angle (degrees) |
 | ratio | double | Aspect ratio |
 
-### Contained / BCRS
+### Skeleton / BCRS
 | Field | Type | Description |
 |-------|------|-------------|
 | feat_id | int | Source feature ID |

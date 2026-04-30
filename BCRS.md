@@ -1,6 +1,8 @@
-# BCRS Algorithms
+# BCRS Algorithms (CABF - Historical Earlier Implementation)
 
-BCRS (Boundary-Coordinate Raster Solve) is the most accurate algorithm family in LIRiAP—the only one that combines containment certification with explicit boundary expansion (CABF). It implements the full "largest-area, non-axis-aligned, fully contained rectangle with expansion" target.
+BCRS (Boundary-Coordinate Raster Solve) is an algorithm family in LIRiAP that combines containment certification with explicit boundary expansion (CABF). CABF (Coordinate-Ascent Boundary Fitting) was the earlier implementation approach for the "largest-area, non-axis-aligned, fully contained rectangle with expansion" target.
+
+**Note**: CABF is now a historical earlier implementation. The Skeleton family provides a BCRS-free alternative using medial-axis skeleton decomposition for seed generation.
 
 ## Variants
 
@@ -132,11 +134,10 @@ See [Parameters](Parameters) for full reference.
 
 ## Performance
 
-| Variant | Time @290 | Time @5406 | Notes |
-|---------|----------|------------|-------|
-| Standard (strict) | 42.91s | 772.05s | Most accurate |
-| Standard (fallback) | 42.35s | 788.03s | Best-effort allowed |
-| Fast (fallback) | 23.61s | 445.01s | ~2x faster |
+| Variant | TOP_K | Time @290 | Time @5406 | Notes |
+|---------|-------|----------|------------|-------|
+| Standard | 3 | 42.35s | TBD | Full BCRS workflow |
+| Fast | 3 | 23.61s | 445.01s | Trial ranking, ~2x faster |
 
 **Best mode**: Single worker (1w) — parallelization overhead exceeds per-feature computation time.
 
@@ -165,4 +166,4 @@ See [Parameters](Parameters) for full reference.
 
 **Navigation**
 
-- [Home](Home) | [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [Contained](Contained) | [Axis-Aligned](Axis-Aligned) | [Performance](Performance) | [Complexity](Complexity) | [Foundations](Foundations) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)
+- [Home](Home) | [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [Skeleton](Skeleton) | [Axis-Aligned](Axis-Aligned) | [Performance](Performance) | [Complexity](Complexity) | [Foundations](Foundations) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)

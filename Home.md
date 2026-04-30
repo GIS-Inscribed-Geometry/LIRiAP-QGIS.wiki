@@ -9,8 +9,8 @@ Given an input polygon, find a large non-axis-aligned interior rectangle. Four p
 | Family | Primary Objective | Strict Containment | Boundary Expansion |
 |--------|-------------------|-------------------|-------------------|
 | Approximation | Fast area-focused search | No | No |
-| Contained | Certified contained rectangle | Yes (unless fallback enabled) | No |
-| BCRS | Certified + fit improvement | Yes (unless fallback enabled) | Yes (CABF) |
+| Skeleton | BCRS-free skeleton-guided solver | Yes (unless fallback enabled) | No |
+| BCRS | Certified + fit improvement | Yes (unless fallback enabled) | Yes (CABF - historical) |
 | Axis-Aligned | Exact fixed-axis solve | Exact (vertex-coordinate) | N/A |
 
 ## Algorithm Overview
@@ -19,10 +19,9 @@ Given an input polygon, find a large non-axis-aligned interior rectangle. Four p
 |-----------|---------|-------------|----------|
 | Approximation Standard | Fast approximation | Not certified | No |
 | Approximation Fast | Same as Standard, lower overhead | Not certified | No |
-| Contained Standard | Certified search | Certified / best-effort | No |
-| Contained Fast | Optimized Contained | Certified / best-effort | No |
-| BCRS | Full contained + expansion | Certified / best-effort | CABF |
-| BCRS Fast | Optimized BCRS | Certified / best-effort | CABF |
+| Skeleton | BCRS-free skeleton-guided | Certified / best-effort | No |
+| BCRS | Full contained + expansion | Certified / best-effort | CABF (historical) |
+| BCRS Fast | Optimized BCRS | Certified / best-effort | CABF (historical) |
 | Axis-Aligned LIR | Exact fixed-axis solve | Exact (vertex-coordinate) | N/A |
 
 ## Quick Start
@@ -31,8 +30,8 @@ Given an input polygon, find a large non-axis-aligned interior rectangle. Four p
 2. Open Processing Toolbox → LIRiAP
 3. Select algorithm family:
    - **Approximation**: quick candidates
-   - **Contained**: guaranteed containment
-   - **BCRS**: best accuracy with boundary fitting
+   - **Skeleton**: BCRS-free skeleton-guided solver
+   - **BCRS**: boundary expansion (historical earlier implementation)
    - **Axis-Aligned**: exact fixed-orientation solution
 
 ## Performance Notes
@@ -50,7 +49,7 @@ Given an input polygon, find a large non-axis-aligned interior rectangle. Four p
 - [Installation](Installation)
 - [Algorithms](Algorithms)
   - [Approximation](Approximation)
-  - [Contained](Contained)
+  - [Skeleton](Skeleton)
   - [BCRS](BCRS)
   - [Axis-Aligned](Axis-Aligned)
 - Theory

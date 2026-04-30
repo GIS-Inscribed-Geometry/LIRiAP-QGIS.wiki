@@ -7,18 +7,19 @@ LIRiAP implements four problem variants and multiple execution modes for each.
 | Family | Primary Objective | Strict Containment | Boundary Expansion | Best For |
 |--------|------------------|-------------------|-------------------|----------|
 | Approximation | Fast area-focused search | No (not certified) | No | Quick candidates, exploratory analysis |
-| Contained | Certified contained rectangle | Yes (unless fallback enabled) | No | Guaranteed containment without expansion |
-| BCRS | Full contained + fit improvement | Yes (unless fallback enabled) | Yes (CABF) | Maximum accuracy, closest to theoretical optimum |
+| Skeleton | BCRS-free skeleton-guided solver | Yes (unless fallback enabled) | No | Fast alternative to BCRS, different candidate generation |
+| BCRS | Full contained + fit improvement | Yes (unless fallback enabled) | Yes (CABF - historical) | Maximum accuracy for limited feature sets |
 | Axis-Aligned | Exact fixed-axis solve | Exact (vertex-coordinate) | N/A | Fastest for axis-aligned problems, exact solution |
 
 ## Performance (baseline, 1 worker)
 
-| Algorithm | Time @290 (s) | Time @5406 (s) | Scaling |
-|-----------|--------------|---------------|---------|
-| Approx Fast | 6.98 | 125.93 | 18.0x |
-| Axis-Aligned LIR | 11.81 | 120.24 | 10.2x |
-| Contained Fast | 12.25 | 226.05 | 18.5x |
-| BCRS Fast | 23.61 | 445.01 | 18.8x |
+| Algorithm | Time @290 (s) | Time @5406 (s) | Scaling | Mean Fill% |
+|-----------|--------------|---------------|---------|-----------|
+| Approx Fast | 6.98 | 125.93 | 18.0x | TBD |
+| Axis-Aligned LIR | 11.81 | 120.24 | 10.2x | 35.87 |
+| Skeleton | 34.64 | TBD | TBD | 54.96 |
+| BCRS Fast | 23.61 | 445.01 | 18.8x | 55.27 |
+| BCRS | 26.14 | TBD | TBD | 55.74 |
 
 ## Algorithm Matrix
 
@@ -26,10 +27,9 @@ LIRiAP implements four problem variants and multiple execution modes for each.
 |-----------|---------|----------------------|-----------|------------|
 | Approximation Standard | Approx | Not certified | No | O(n + (m+s180)g² + (p+1)g²) |
 | Approximation Fast | Approx | Not certified | No | Same as Standard |
-| Contained Standard | Contained | Certified / best-effort | No | O(n + (m+s90)g² + k((p+2)g² + n)) |
-| Contained Fast | Contained | Certified / best-effort | No | O(n + (m+s90)g² + k(pg² + g² + n)) |
-| BCRS | BCRS | Certified / best-effort | CABF | O(n + (m+s90)g² + k(pg² + t(g² + n log n + nu + n) + n)) |
-| BCRS Fast | BCRS | Certified / best-effort | CABF | O(n + (m+s90)g² + k((p+4)g² + t(n log n + nu + n) + n)) |
+| Skeleton | Skeleton | Certified / best-effort | No | O(n + (m+s90)g² + k(pg² + n log n + n)) |
+| BCRS | BCRS | Certified / best-effort | CABF (historical) | O(n + (m+s90)g² + k(pg² + t(g² + n log n + nu + n) + n)) |
+| BCRS Fast | BCRS | Certified / best-effort | CABF (historical) | O(n + (m+s90)g² + k((p+4)g² + t(n log n + nu + n) + n)) |
 | Axis-Aligned LIR | Exact | Exact (vertex-coordinate) | N/A | O(n²) |
 
 ## Execution Modes
@@ -52,11 +52,10 @@ Start: Do you need strict containment?
     ├─ Yes → Axis-Aligned LIR (exact, fastest for this case)
     │
     └─ No → Need boundary expansion?
-        ├─ No → Contained family
-        │   ├─ Need speed → Contained Fast
-        │   └─ Simpler → Contained Standard
+        ├─ No → Skeleton family (BCRS-free, skeleton-guided)
+        │   └─ Uses medial-axis skeleton for seed generation
         │
-        └─ Yes → BCRS family
+        └─ Yes → BCRS family (CABF - historical earlier implementation)
             ├─ Need speed → BCRS Fast
             └─ Maximum accuracy → BCRS
 ```

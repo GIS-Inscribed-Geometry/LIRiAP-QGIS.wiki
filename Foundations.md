@@ -102,16 +102,16 @@ Traditional LRH uses uniform-width bins. BCRS adapts bin spacing based on actual
 - Grid-based search with refinement
 - No containment guarantee
 
-### Contained Family
-- Edge-guided candidate generation
-- Coarse-to-fine grid search
-- Explicit containment certification
+### Skeleton Family
+- Medial-axis skeleton decomposition for seed generation
+- SDF-guided boundary expansion
+- BCRS-free alternative
 - Best-effort fallback when strict fails
 
-### BCRS Family
+### BCRS Family (Historical)
 - Boundary-coordinate raster solve (BCRS)
 - Uses polygon vertex coordinates as grid lines
-- CABF expansion for boundary fitting
+- CABF expansion for boundary fitting (historical earlier implementation)
 - Novel contributions in variable-pitch LRH and coordinate-ascent fitting
 
 ### Axis-Aligned LIR
@@ -129,8 +129,8 @@ Traditional LRH uses uniform-width bins. BCRS adapts bin spacing based on actual
 
 ### Containment Guarantees
 - Approximation: No guarantee
-- Contained: Strict when certification passes
-- BCRS: Strict when certification passes
+- Skeleton: Strict when certification passes
+- BCRS: Strict when certification passes (historical)
 - Axis-Aligned: Exact (vertex-coordinate precision)
 
 ### Performance Tradeoffs
@@ -142,4 +142,4 @@ Traditional LRH uses uniform-width bins. BCRS adapts bin spacing based on actual
 
 **Navigation**
 
-- [Home](Home) | [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [Contained](Contained) | [BCRS](BCRS) | [Axis-Aligned](Axis-Aligned) | [Performance](Performance) | [Complexity](Complexity) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)
+- [Home](Home) | [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [Skeleton](Skeleton) | [BCRS](BCRS) | [Axis-Aligned](Axis-Aligned) | [Performance](Performance) | [Complexity](Complexity) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)

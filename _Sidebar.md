@@ -5,7 +5,7 @@
 ## Algorithms
 * [Overview](Algorithms)
 * [Approximation](Approximation)
-* [Contained](Contained)
+* [Skeleton](Skeleton)
 * [BCRS](BCRS)
 * [Axis-Aligned](Axis-Aligned)
 
