@@ -27,8 +27,8 @@ $$T_{bcrs} = O(n \log n + \nu), M_{bcrs} = O(n + \nu)$$
 
 > Implementation guard: if |X| > 300 or |Y| > 300, BCRS is skipped (seed fallback).
 
-**CABF Expansion**  
-$$T_{cabf} = O(n)$$
+**SDF-Guided Expansion**  
+$$T_{expand} = O(n)$$
 
 **Certification + Best-Effort Shrink**  
 $$T_{cert} = O(n), T_{shrink} = O(n)$$
@@ -57,10 +57,14 @@ $$T_{feature,BCRS} = T_{angles} + T_{stage1} + T_{refine} + T_{expand} + T_{cert
 
 ## Fast Variant Speedup
 
-**Skeleton**  
-$$\Delta \approx p(g_{fine}^2 - g_{coarse}^2)$$ per candidate saved
+**Skeleton**
 
-**BCRS (historical)**  
+$$\Delta \approx p(g_{fine}^2 - g_{coarse}^2)$$
+
+Per candidate saved.
+
+**BCRS**
+
 $$\Delta \approx (4-2)(n \log n + \nu) + 4g_{fine}^2 - 4g_{coarse}^2$$
 
 ## Default Parameters
@@ -69,7 +73,7 @@ $$\Delta \approx (4-2)(n \log n + \nu) + 4g_{fine}^2 - 4g_{coarse}^2$$
 |--------|----------|--------|---|------------|
 | Approximation | 40 | 100 | 1 | 5 |
 | Skeleton | 40 | 40 | 5 | 5 |
-| BCRS (historical) | 40 | 120 | 3 | 5 |
+| BCRS | 40 | 120 | 3 | 5 |
 
 Derived: s180=36, s90=18, 40^2=1600, 100^2=10000, 120^2=14400
 

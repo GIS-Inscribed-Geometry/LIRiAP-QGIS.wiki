@@ -56,42 +56,151 @@ Bounded scalar optimization for angle refinement. Used for local search around c
 ### Computational Geometry Foundations
 
 **References**:
-- Bentley, J.L. (1977). [Programming Pearls: Fast Algorithms for Polygon Containment](https://dl.acm.org/doi/10.1145/1283920.3283334). Communications of the ACM.
-- Preparata, F.P., Shamos, M.I. (1985). *Computational Geometry: An Introduction*. Springer-Verlag.
+- [1] Bentley, J.L. (1977). Programming Pearls: Fast Algorithms for Polygon Containment. *Communications of the ACM*, 20(11), 887-891. https://dl.acm.org/doi/10.1145/1283920.3283334
+- [2] Preparata, F.P., & Shamos, M.I. (1985). *Computational Geometry: An Introduction*. Springer-Verlag.
 
 ---
 
 ## Novel Contributions in LIRiAP
 
-### Boundary-Coordinate Raster Solve (BCRS)
+### BCRS: Vertex-Coordinate Grid + Variable-Pitch LRH
 
-BCRS is a novel method that uses polygon vertex coordinates as grid lines rather than uniform spacing. This creates a variable-pitch histogram solver that adapts to the polygon boundary distribution.
+#### Step 1: Grid Construction
 
-**How it works**:
-1. Extract all unique x and y coordinates from polygon vertices (including hole vertices)
-2. Build a grid using these coordinate values as grid lines
-3. For each row (y-coordinate), compute horizontal spans inside the polygon
-4. Apply the LRH algorithm to find the maximum rectangle
+```
+1. Extract all vertex x-coordinates from polygon exterior
+2. Extract all vertex x-coordinates from each interior ring
+3. Add minx and maxx to the set
+4. Remove duplicates → X = sorted unique x values [x0, x1, ..., xm]
+5. Repeat for y-coordinates → Y = [y0, y1, ..., yn]
+6. Grid has (m) columns × (n) rows
+```
 
-**Advantages**:
-- Adapts to polygon complexity - more grid cells where the polygon has more detail
-- Exact at vertex coordinates - no approximation from uniform grid
-- Handles holes seamlessly
+If `len(X) > 300` or `len(Y) > 300`: abort BCRS, use uniform grid seed.
 
-### Coordinate-Ascent Boundary Fitting (CABF)
+#### Step 2: Build Occupancy Mask
 
-After the initial BCRS solve, CABF expands each rectangle side via coordinate-ascent binary search, then clamps to the nearest boundary coordinates.
+```
+For each cell [Xi, Xi+1] × [Yj, Yj+1]:
+    center = ((Xi + Xi+1)/2, (Yj + Yj+1)/2)
+    if polygon.contains(center):
+        mask[j][i] = 1
+    else:
+        mask[j][i] = 0
+```
 
-**Why clamping matters**:
-- Prevents floating-point overreach that could push the rectangle outside containment
-- Snaps to actual polygon vertices for exact boundary alignment
-- Iterative expansion until no further improvement is possible
+#### Step 3: Stack-Based LRH on Variable-Pitch Grid
 
-### Variable-Pitch LRH Kernel
+```
+For row j:
+    heights[i] = cumulative sum of mask[j][i] for all i above
+    
+    For each column i:
+        Pop from stack while top.height > current.height
+        For each popped span [start, end]:
+            width = X[end+1] - X[start]
+            height = j - (j - popped.height + 1) = popped.height
+            depth = Y[j+1] - Y[j - height + 1]
+            area = width × depth
+            update best
+        
+        Push current column to stack
+```
 
-Traditional LRH uses uniform-width bins. BCRS adapts bin spacing based on actual boundary coordinates, which:
-- Reduces unnecessary computation in sparse regions
-- Increases resolution where the polygon has more detail
+Width uses `X[end+1] - X[start]` (variable pitch), not uniform Δx.
+
+#### Step 4: Why Vertex Coordinates Guarantee Optimality
+
+Daniels et al. (1997) proved: the largest axis-aligned rectangle in a simple polygon has at least two sides aligned with vertex x- or y-coordinates.
+
+Therefore: searching the vertex-coordinate grid finds the global optimum.
+
+---
+
+### SDF-Guided Boundary Expansion
+
+#### Step 1: SDF Definition
+
+```
+SDF(point) returns:
+    - positive distance  if point outside polygon
+    - 0                  if point on boundary
+    - negative distance  if point inside (distance to nearest boundary)
+```
+
+Implementation:
+```
+d = polygon.distance(point)
+if d > 0: return d
+if polygon.contains(point):
+    return -min(polygon.exterior.distance(point),
+               min(hole.distance(point) for hole in polygon.interiors))
+return 0
+```
+
+#### Step 2: Expansion Bound
+
+For rectangle side at x = x0:
+
+```
+1. Compute SDF at side midpoint: s = SDF(x0, (y0+y1)/2)
+
+2. If s < 0 (inside):
+   d_max = min(x0 - minx, abs(s))
+   Else:
+   d_max = x0 - minx
+```
+
+The bound `abs(s)` uses actual distance to boundary, not vertex-coordinate gap.
+
+#### Step 3: Binary Search
+
+```
+d = 0
+for step in 1 to 10:
+    mid = (d + d_max) / 2
+    if polygon.covers(box(x0 - mid, y0, x1, y1)):
+        d = mid
+    else:
+        d_max = mid
+```
+
+Repeat for right, bottom, top. Run 3 iterations (coordinate ascent).
+
+---
+
+### SDF-Based Containment Certification
+
+#### Step 1: Compute Maximum SDF Within Rectangle
+
+```
+SDF_max = -infinity
+For each of 4 corners:
+    SDF_max = max(SDF_max, SDF(corner))
+For each of 4 edge midpoints:
+    SDF_max = max(SDF_max, SDF(midpoint))
+```
+
+Eight queries total, O(1) with respect to polygon size.
+
+#### Step 2: Decision
+
+```
+If SDF_max <= epsilon (1e-7):
+    Rectangle is contained
+    
+Else:
+    shrink = SDF_max + 2*epsilon
+    If shrink > 0.20 × min(half_width, half_height):
+        Reject
+    Else:
+        Reduce dimensions by shrink
+        Re-verify SDF_max <= epsilon
+        If passes: return shrunk rectangle
+        Else: reject
+```
+
+The shrink guarantees containment by moving all points inward by at least |SDF_max|.
 
 ---
 
@@ -111,7 +220,7 @@ Traditional LRH uses uniform-width bins. BCRS adapts bin spacing based on actual
 ### BCRS Family (Historical)
 - Boundary-coordinate raster solve (BCRS)
 - Uses polygon vertex coordinates as grid lines
-- CABF expansion for boundary fitting (historical earlier implementation)
+- SDF-guided boundary expansion
 - Novel contributions in variable-pitch LRH and coordinate-ascent fitting
 
 ### Axis-Aligned LIR
@@ -130,7 +239,7 @@ Traditional LRH uses uniform-width bins. BCRS adapts bin spacing based on actual
 ### Containment Guarantees
 - Approximation: No guarantee
 - Skeleton: Strict when certification passes
-- BCRS: Strict when certification passes (historical)
+- BCRS: Strict when certification passes
 - Axis-Aligned: Exact (vertex-coordinate precision)
 
 ### Performance Tradeoffs

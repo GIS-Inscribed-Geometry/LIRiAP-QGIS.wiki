@@ -8,7 +8,7 @@ LIRiAP implements four problem variants and multiple execution modes for each.
 |--------|------------------|-------------------|-------------------|----------|
 | Approximation | Fast area-focused search | No (not certified) | No | Quick candidates, exploratory analysis |
 | Skeleton | BCRS-free skeleton-guided solver | Yes (unless fallback enabled) | No | Fast alternative to BCRS, different candidate generation |
-| BCRS | Full contained + fit improvement | Yes (unless fallback enabled) | Yes (CABF - historical) | Maximum accuracy for limited feature sets |
+| BCRS | Full contained + fit improvement | Yes (unless fallback enabled) | Yes (SDF) | Maximum accuracy for limited feature sets |
 | Axis-Aligned | Exact fixed-axis solve | Exact (vertex-coordinate) | N/A | Fastest for axis-aligned problems, exact solution |
 
 ## Performance (baseline, 1 worker)
@@ -28,8 +28,8 @@ LIRiAP implements four problem variants and multiple execution modes for each.
 | Approximation Standard | Approx | Not certified | No | O(n + (m+s180)g² + (p+1)g²) |
 | Approximation Fast | Approx | Not certified | No | Same as Standard |
 | Skeleton | Skeleton | Certified / best-effort | No | O(n + (m+s90)g² + k(pg² + n log n + n)) |
-| BCRS | BCRS | Certified / best-effort | CABF (historical) | O(n + (m+s90)g² + k(pg² + t(g² + n log n + nu + n) + n)) |
-| BCRS Fast | BCRS | Certified / best-effort | CABF (historical) | O(n + (m+s90)g² + k((p+4)g² + t(n log n + nu + n) + n)) |
+| BCRS | BCRS | Certified / best-effort | SDF | O(n + (m+s90)g² + k(pg² + t(g² + n log n + nu + n) + n)) |
+| BCRS Fast | BCRS | Certified / best-effort | SDF | O(n + (m+s90)g² + k((p+4)g² + t(n log n + nu + n) + n)) |
 | Axis-Aligned LIR | Exact | Exact (vertex-coordinate) | N/A | O(n²) |
 
 ## Execution Modes
@@ -55,7 +55,7 @@ Start: Do you need strict containment?
         ├─ No → Skeleton family (BCRS-free, skeleton-guided)
         │   └─ Uses medial-axis skeleton for seed generation
         │
-        └─ Yes → BCRS family (CABF - historical earlier implementation)
+        └─ Yes → BCRS family (SDF-guided expansion)
             ├─ Need speed → BCRS Fast
             └─ Maximum accuracy → BCRS
 ```

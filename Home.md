@@ -10,7 +10,7 @@ Given an input polygon, find a large non-axis-aligned interior rectangle. Four p
 |--------|-------------------|-------------------|-------------------|
 | Approximation | Fast area-focused search | No | No |
 | Skeleton | BCRS-free skeleton-guided solver | Yes (unless fallback enabled) | No |
-| BCRS | Certified + fit improvement | Yes (unless fallback enabled) | Yes (CABF - historical) |
+| BCRS | Certified + fit improvement | Yes (unless fallback enabled) | Yes (SDF) |
 | Axis-Aligned | Exact fixed-axis solve | Exact (vertex-coordinate) | N/A |
 
 ## Algorithm Overview
@@ -20,8 +20,8 @@ Given an input polygon, find a large non-axis-aligned interior rectangle. Four p
 | Approximation Standard | Fast approximation | Not certified | No |
 | Approximation Fast | Same as Standard, lower overhead | Not certified | No |
 | Skeleton | BCRS-free skeleton-guided | Certified / best-effort | No |
-| BCRS | Full contained + expansion | Certified / best-effort | CABF (historical) |
-| BCRS Fast | Optimized BCRS | Certified / best-effort | CABF (historical) |
+| BCRS | Full contained + expansion | Certified / best-effort | SDF |
+| BCRS Fast | Optimized BCRS | Certified / best-effort | SDF |
 | Axis-Aligned LIR | Exact fixed-axis solve | Exact (vertex-coordinate) | N/A |
 
 ## Quick Start

@@ -99,7 +99,7 @@ This provides exact solutions for tilted-but-rectangular inscribed rectangles.
 
 - **Exact**: Rectangle sides snap exactly to vertex coordinates (or midpoint-augmented grid lines)
 - **Containment**: Guaranteed up to floating-point epsilon via light-weight inset certification
-- **No expansion needed**: Unlike BCRS, exact vertex-coordinate precision means no CABF expansion is required
+- **No expansion needed**: Unlike BCRS, exact vertex-coordinate precision means no SDF expansion is required
 
 ## Performance
 
