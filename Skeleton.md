@@ -1,10 +1,41 @@
 # Skeleton Algorithm
 
-Skeleton uses medial-axis skeleton decomposition to generate seed orientations, combined with SDF-guided expansion and SDF-based certification. BCRS-free alternative.
+Skeleton uses medial-axis skeleton decomposition for candidate generation, combined with SDF-guided boundary expansion and SDF-based containment certification. Fully BCRS-free — replaces the superseded contained family.
+
+## Algorithm Flow
+
+```mermaid
+flowchart TD
+    A[Input polygon] --> B[Fast-path?<br/>Rectangle / simple convex]
+    B -->|yes| C[Return instantly]
+    B -->|no| D[Rasterize polygon to grid]
+    D --> E[Compute distance transform]
+    E --> F[Detect ridge points]
+    F --> G[Cluster into regions]
+    G --> H[Filter by clearance threshold]
+    H --> I[PCA on each region → skeleton seeds]
+    I --> J[Augment with nearest edge angles]
+    J --> K[Grid solve per seed (40×40)]
+    K --> L[SDF-guided binary expansion]
+    L --> M[Delta test ±2°]
+    M --> N[SDF containment certification]
+    N --> O[Select best certified]
+```
 
 ## Stage-by-Stage
 
+### Stage 0: Fast-Path Detection
+
+Before any skeleton work, check if the polygon is a trivial case:
+
+- **Rectangle** (4 vertices, right angles, no holes): return the polygon itself, O(1).
+- **Simple convex** (≤ 8 vertices, < 0.5% concavity, no holes): grid-solve at each unique edge angle (60×60), SDF expand, certify, return best — no skeleton extraction needed.
+
+These fast-paths skip the entire SDF expansion pipeline for ~2-3% of real-world polygons.
+
 ### Stage 1: Geometry Preparation
+
+Validate polygon geometry and extract basic properties.
 
 1. Validate polygon: check `is_valid` and `is_empty`
 2. If multipart: use largest component by area
@@ -13,189 +44,91 @@ Skeleton uses medial-axis skeleton decomposition to generate seed orientations, 
 
 ### Stage 2: Medial-Axis Skeleton Extraction
 
+The medial axis (skeleton) of a polygon is the set of points equidistant from the boundary.
+
 #### Step 1: Rasterize polygon
 
-```
-Long axis resolution: 150
-Short axis resolution: max(3, int(150 × aspect))
+Create a dense grid covering the polygon bounds. Long axis gets 150 cells, short axis scales proportionally (minimum 3 cells).
 
-If h > w: swap dimensions
-Create dense grid covering polygon bounds
-```
+If polygon height exceeds width, swap dimensions to ensure consistent processing.
 
 #### Step 2: Compute distance transform
 
-```
-For each grid cell inside polygon:
-    Compute Euclidean distance to nearest boundary point
-    Store in dist[y][x] array
-```
-
-This yields a distance field where interior points farther from boundary have higher values.
+For each grid cell inside the polygon, compute the Euclidean distance to the nearest boundary point via `scipy.ndimage.distance_transform_edt`. This creates an interior distance field where higher values = more clearance.
 
 #### Step 3: Detect ridge points
 
-```
-For each cell:
-    If dist[y][x] > 0 and dist[y][x] >= local_max(3×3 neighborhood) - epsilon:
-        Mark as ridge point
-```
-
-Ridge points are local maxima of the distance field. They form the medial axis (skeleton) [1].
+Ridge points are local maxima of the distance field — they form the skeleton branches. For each cell with positive distance, check if it exceeds all neighbours in a 3×3 neighbourhood. Mark qualifying cells as ridge points.
 
 #### Step 4: Cluster into regions
 
-```
-Apply connected components labeling to ridge points
-Each connected cluster = one skeleton region
-Discard regions with < 5 pixels
-```
+Apply `scipy.ndimage.label` for connected components labelling. Each cluster is one skeleton branch or chamber. Discard regions with < 5 pixels as noise.
 
 #### Step 5: Filter by clearance
 
-```
-For each region:
-    Compute clearance = max(dist values in region)
-Collect all region clearances
-threshold = 60th percentile of clearances
-Keep only regions with clearance >= threshold
-```
+Keep only skeleton regions above the 60th percentile of clearance values. This prunes narrow corridors and noise spurs.
 
-This keeps regions with high clearance (wide corridors).
+#### Step 6: Principal Component Analysis
 
-#### Step 6: PCA on each region
+For each surviving region, compute PCA on the real-world pixel coordinates:
 
-```
-For each kept region:
-    Extract all (x, y) coordinates
-    Compute mean-centered coordinates
-    Compute 2×2 covariance matrix
-    Compute eigenvalues and eigenvectors
-    Principal orientation = eigenvector for largest eigenvalue
-    Convert to angle ∈ [0°, 90°]
-```
-
-The principal axis gives the optimal rectangle orientation for that region.
+- Centre the coordinates
+- Build the 2×2 covariance matrix
+- Extract eigenvector for the largest eigenvalue → principal direction
+- Convert to angle in [0°, 90°)
 
 ### Stage 3: Hybrid Seed Generation
 
+Build candidate orientations from skeleton regions and augment with edge-angle fillers.
+
 #### Step 1: Build skeleton seeds
 
-```
-For each skeleton region (max 5 by default):
-    Store: (center_x, center_y, angle, max_clearance, total_clearance, pixel_count)
-    Compute score = clearance × clearance × total_clearance
-Sort by score descending
-Apply spatial filtering: discard seeds within 0.5 × clearance of earlier kept seed
-```
+For each skeleton region (up to `top_k`), store: centre, angle, maximum clearance, and score = clearance² × total clearance. Sort by score descending. Apply spatial diversity — discard seeds within 0.5× clearance of a higher-ranked seed.
 
 #### Step 2: Augment with edge angles
 
-```
-Extract all unique edge orientations from polygon exterior
-Modulo 90° to handle symmetry
-Include 0° and 45° if not present
-For each skeleton seed:
-    Find 2 nearest edge angles within ±10°
-    Add as fallback seeds
-```
+Extract all unique edge orientations from the polygon exterior (atan2 of edge vectors, modulo 90°). Include 0° and 45° as fillers.
+
+For each skeleton seed, find the nearest two edge angles within ±10° and add them. This fills the precision gap — skeleton PCA gives structural orientation, edge angles give exact boundary alignment.
 
 #### Step 3: Fallback
 
-```
-If < 2 skeleton seeds after filtering:
-    Use pure edge-angle candidates instead
-```
+If fewer than 2 skeleton seeds survive, fall through to pure edge-angle candidates (same as bcrs_worker's heuristic).
 
-### Stage 4: Grid Solve Per Seed
+### Stage 4: Coarse Grid Solve
 
-For each seed angle θ:
+For each candidate angle θ:
 
-```
-1. Rotate polygon by -θ around centroid
-2. Run uniform grid LRH (40×40):
-   - Build mask at grid resolution
-   - Stack-based LRH for largest rectangle
-   - Return axis-aligned rectangle in rotated frame
-3. Return rectangle bounds [x0, x1] × [y0, y1]
-```
+1. Rotate polygon by −θ around polygon centroid
+2. Run uniform grid solve at 40×40 resolution:
+   - Build binary occupancy mask
+   - Apply stack-based largest-rectangle-in-histogram (LRH)
+   - Return the best axis-aligned rectangle
+3. SDF-guided binary expansion pushes the rectangle to the boundary
+4. ±2° delta test catches angular optima missed by the seed angle
 
-### Stage 5: SDF-Guided Expansion
+### Stage 5: SDF-Guided Boundary Expansion
 
-For each seed's rectangle, apply expansion (same as BCRS Stage 5):
+For each side (left, right, bottom, top):
 
-#### Step 1: SDF query function
+1. Query SDF at the side's midpoint → distance to nearest boundary
+2. Upper bound = minimum of (distance to bbox edge, abs(SDF value))
+3. Binary search over expansion distance (10 steps) to find maximum safe expansion
+4. Repeat for all four sides for 3 coordinate-ascent iterations
 
-```
-SDF(point):
-    d = polygon.distance(point)
-    if d > 0: return d           // outside, positive
-    d_ext = polygon.exterior.distance(point)
-    if polygon.contains(point):
-        min_d = d_ext
-        for hole in polygon.interiors:
-            min_d = min(min_d, hole.distance(point))
-        return -min_d           // inside, negative
-    return 0                     // on boundary or in hole
-```
+Uses `prep.covers(box(...))` for the inside test — the single most efficient GEOS operation for whole-box containment.
 
-#### Step 2: Expand each side
+### Stage 6: SDF Containment Certification
 
-For left side (x0):
+Verify containment via SDF at 4 corners + 4 edge midpoints (8 sample points):
 
-```
-1. Query midpoint: s = SDF(x0, (y0+y1)/2)
+- If max SDF ≤ 1e-7: certified contained
+- Otherwise: symmetric shrink by (max_sdf + 1e-7)
+- If shrink > 20% of shorter side, or shrunk rectangle fails: reject
 
-2. Upper bound:
-   If s < 0: d_max = min(x0 - minx, abs(s))
-   Else: d_max = x0 - minx
+### Stage 7: Selection
 
-3. Binary search (10 steps):
-   lo = 0, hi = d_max
-   while lo < hi:
-       mid = (lo + hi) / 2
-       if covers(polygon, box(x0-mid, y0, x1, y1)):
-           lo = mid
-       else:
-           hi = mid
-   d_left = lo
-```
-
-Repeat for right, bottom, top. Run 3 iterations (coordinate ascent).
-
-### Stage 6: Delta Test (±2°)
-
-For each expanded rectangle:
-
-```
-1. Test at angle - 2°
-2. Test at angle + 2°
-3. If either improves area, use that instead
-```
-
-This catches edge-aligned angular optima that skeleton PCA may miss.
-
-### Stage 7: SDF Containment Certification
-
-Same as BCRS Stage 6:
-
-```
-1. Compute SDF at 4 corners + 4 edge midpoints
-2. Take maximum value (SDF_max)
-3. If SDF_max <= epsilon: certified
-4. Else: apply symmetric shrink (SDF_max + 2*epsilon)
-   - If shrink > 20% of shorter side: reject
-   - If passes max_ratio constraint: adjust
-   - Re-verify
-```
-
-### Stage 8: Selection
-
-1. Among all seeds, select highest-area certified rectangle
-2. Record diagnostics:
-   - rank (0 = best seed)
-   - s2_gain (skeleton vs edge-only)
-   - best_effort (1 if shrink used)
+Among all seeds, select the highest-area certified rectangle. Record: rank (0 = best), ratio, and diagnostics.
 
 ---
 
@@ -203,25 +136,23 @@ Same as BCRS Stage 6:
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| GRID_COARSE | 40 | Grid resolution for solve |
-| GRID_FINE | 40 | Fine grid (same as coarse in Skeleton) |
-| TOP_K | 5 | Maximum skeleton seed count |
+| TOP_K | 3 | Maximum candidates (3 = accuracy, 1 = speed) |
 | MAX_RATIO | 0 | Max aspect ratio (0 = unlimited) |
 | ALWAYS_RETURN | True | Enable shrink fallback |
-| ANGLE_STEP | 5.0 | Fallback sweep step |
+| ANGLE_STEP | 5 | Fallback sweep step (degrees) |
+
+GRID_COARSE and GRID_FINE are accepted but ignored — skeleton uses its own fixed 40×40 grid.
 
 ---
 
-## Performance
+## Performance (QGIS, N_WORKERS=1)
 
-| Metric | Value |
-|--------|-------|
-| Mean fill rate | 54.96% |
-| Median fill rate | 52.58% |
-| Min fill rate | 8.12% |
-| Max fill rate | 97.52% |
-| Std deviation | 21.21% |
-| Time @290 | 34.64s |
+| Variant | Time @290 | Fill rate (mean) |
+|---------|-----------|------------------|
+| skeleton (top_k=3) | 24.64s | 54.96% |
+| skeleton (top_k=1) | 8.41s | ~53.5% |
+
+Dropping from `top_k=3` to `top_k=1` gives ~3× speed with ~1.5% fill-rate loss.
 
 ---
 
@@ -233,7 +164,7 @@ Same as BCRS Stage 6:
 | angle_deg | Rotation angle (0-90°) |
 | ratio | Aspect ratio (long:short) |
 | cand_rank | Seed rank (0 = best) |
-| s2_gain | Area gain from skeleton over edge-only |
+| s2_gain | Area gain over baseline |
 | best_effort | 1 if shrink fallback used |
 
 ---
@@ -242,14 +173,16 @@ Same as BCRS Stage 6:
 
 | Aspect | Skeleton | BCRS |
 |--------|----------|------|
-| Seed generation | Skeleton PCA + edge angles | Edge histogram + coarse grid |
-| Initial solve | Uniform grid 40×40 | Vertex-coordinate grid |
-| Expansion | SDF | SDF |
+| Seed generation | Skeleton PCA + edge angles | Edge histogram |
+| Grid solve | 40×40 uniform | 40×40 + 120×120 + vertex-coordinate |
+| Angle refinement | ±2° delta test | Brent bounded optimisation |
+| Expansion | SDF-guided | BCRS + SDF |
 | Certification | SDF | SDF |
 | Fill rate (mean) | 54.96% | 55.74% |
-| Time @290 | 34.64s | 26.14s |
+| Time @290 (top_k=3) | 24.64s | 26.33s |
+| Time @290 (top_k=1) | 8.41s | 10.82s |
 
-Skeleton trades speed for different seed generation approach. Uses skeleton structure rather than edge histogram.
+Skeleton is BCRS‑free — no vertex-coordinate raster, no Brent polish, no grid histogram. It trades ~1% fill rate for a different seed generation path that avoids the BCRS overhead entirely. At `top_k=1`, the skeleton is the fastest certified‑contained solver in the pack.
 
 ---
 
@@ -263,4 +196,4 @@ Skeleton trades speed for different seed generation approach. Uses skeleton stru
 
 **Navigation**
 
-- [Home](Home) | [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [BCRS](BCRS) | [Axis-Aligned](Axis-Aligned) | [Performance](Performance) | [Complexity](Complexity) | [Foundations](Foundations) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)
+- [Home](Home) | [Installation](Installation) | [Algorithms](Algorithms) | [Approximation](Approximation) | [BCRS](BCRS) | [Axis-Aligned](Axis-Aligned) | [Performance](Performance) | [Complexity](Foundations) | [Foundations](Foundations) | [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)

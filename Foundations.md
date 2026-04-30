@@ -4,7 +4,7 @@ Background on the Largest Inscribed Rectangle problem and the geometric principl
 
 ## Problem Definition
 
-Given a simple polygon P (possibly with holes), find the rectangle R of maximum area such that R is strictly contained in P. The rectangle may be rotated (non-axis-aligned).
+Given a simple polygon $P$ (possibly with holes), find the rectangle $R$ of maximum area such that $R$ is strictly contained in $P$. The rectangle may be rotated (non-axis-aligned).
 
 ### Variants
 
@@ -21,6 +21,7 @@ For axis-aligned rectangles, Daniels et al. (1997) proved that the optimal recta
 ### Rotated Case
 
 The general (rotated) case is NP-hard to solve exactly. Approaches include:
+
 - Heuristic search over orientation space
 - Grid-based approximation
 - Boundary-coordinate raster methods (BCRS)
@@ -65,187 +66,114 @@ Bounded scalar optimization for angle refinement. Used for local search around c
 
 ### BCRS: Vertex-Coordinate Grid + Variable-Pitch LRH
 
-#### Step 1: Grid Construction
+The BCRS algorithm combines vertex-coordinate grid construction with a variable-pitch variant of the Largest Rectangle in Histogram algorithm to guarantee finding the global optimum for rotated rectangles.
 
-```
-1. Extract all vertex x-coordinates from polygon exterior
-2. Extract all vertex x-coordinates from each interior ring
-3. Add minx and maxx to the set
-4. Remove duplicates → X = sorted unique x values [x0, x1, ..., xm]
-5. Repeat for y-coordinates → Y = [y0, y1, ..., yn]
-6. Grid has (m) columns × (n) rows
-```
+#### Grid Construction
 
-If `len(X) > 300` or `len(Y) > 300`: abort BCRS, use uniform grid seed.
+Let $V_x = \{x_i\}$ be the set of unique x-coordinates from all polygon vertices (exterior and interior rings), augmented with the polygon's bounding box limits $\text{minx}$ and $\text{maxx}$. Similarly, construct $V_y = \{y_j\}$ from y-coordinates.
 
-#### Step 2: Build Occupancy Mask
+The resulting grid has dimensions $|V_x| - 1$ columns by $|V_y| - 1$ rows. The cell at row $j$, column $i$ spans $[V_x[i], V_x[i+1]] \times [V_y[j], V_y[j+1]]$.
 
-```
-For each cell [Xi, Xi+1] × [Yj, Yj+1]:
-    center = ((Xi + Xi+1)/2, (Yj + Yj+1)/2)
-    if polygon.contains(center):
-        mask[j][i] = 1
-    else:
-        mask[j][i] = 0
-```
+If $|V_x| > 300$ or $|V_y| > 300$, the vertex-coordinate grid becomes too fine, and the algorithm falls back to a coarser uniform grid for the initial seed.
 
-#### Step 3: Stack-Based LRH on Variable-Pitch Grid
+#### Occupancy Mask
 
-```
-For row j:
-    heights[i] = cumulative sum of mask[j][i] for all i above
-    
-    For each column i:
-        Pop from stack while top.height > current.height
-        For each popped span [start, end]:
-            width = X[end+1] - X[start]
-            height = j - (j - popped.height + 1) = popped.height
-            depth = Y[j+1] - Y[j - height + 1]
-            area = width × depth
-            update best
-        
-        Push current column to stack
-```
+Define the occupancy mask $M_{ij} \in \{0, 1\}$ where $M_{ij} = 1$ if the cell center $((V_x[i] + V_x[i+1])/2, (V_y[j] + V_y[j+1])/2)$ lies inside the polygon, and 0 otherwise.
 
-Width uses `X[end+1] - X[start]` (variable pitch), not uniform Δx.
+#### Variable-Pitch LRH
 
-#### Step 4: Why Vertex Coordinates Guarantee Optimality
+For each row $j$, compute the height array $H_i^j = \sum_{k=0}^{j} M_{ik}$ representing cumulative occupancy from the top. Apply the stack-based LRH algorithm where the width of each span uses variable pitch:
 
-Daniels et al. (1997) proved: the largest axis-aligned rectangle in a simple polygon has at least two sides aligned with vertex x- or y-coordinates.
+$$\text{width}(i_{\text{start}}, i_{\text{end}}) = V_x[i_{\text{end}} + 1] - V_x[i_{\text{start}}]$$
 
-Therefore: searching the vertex-coordinate grid finds the global optimum.
+rather than uniform grid spacing. The depth is:
+
+$$\text{depth}(j, h) = V_y[j+1] - V_y[j-h+1]$$
+
+The area of each candidate rectangle is $\text{width} \times \text{depth}$. This variable-pitch approach exploits the Daniels et al. theorem while accounting for non-uniform vertex spacing.
+
+#### Optimality Guarantee
+
+**Theorem (Daniels et al., 1997)**: The largest axis-aligned rectangle in a simple polygon has at least two sides aligned with vertex x- or y-coordinates.
+
+**Corollary**: Searching the vertex-coordinate grid $V_x \times V_y$ finds the global optimum for axis-aligned rectangles within the polygon.
 
 ---
 
 ### SDF-Guided Boundary Expansion
 
-#### Step 1: SDF Definition
+After obtaining an initial axis-aligned rectangle seed, SDF-guided expansion tightens the rectangle against the polygon boundary by computing the exact distance to the boundary at each side.
 
-```
-SDF(point) returns:
-    - positive distance  if point outside polygon
-    - 0                  if point on boundary
-    - negative distance  if point inside (distance to nearest boundary)
-```
+#### Signed Distance Field Definition
 
-Implementation:
-```
-d = polygon.distance(point)
-if d > 0: return d
-if polygon.contains(point):
-    return -min(polygon.exterior.distance(point),
-               min(hole.distance(point) for hole in polygon.interiors))
-return 0
-```
+Define the signed distance field $\phi: \mathbb{R}^2 \to \mathbb{R}$ as:
 
-#### Step 2: Expansion Bound
+$$\phi(p) = \begin{cases} 
+\text{dist}(p, \partial P) & \text{if } p \notin P \\
+-\text{dist}(p, \partial P) & \text{if } p \in P
+\end{cases}$$
 
-For rectangle side at x = x0:
+where $\text{dist}(p, \partial P)$ is the Euclidean distance from point $p$ to the polygon boundary. For points inside $P$, we compute the distance to the nearest boundary (exterior ring or any hole).
 
-```
-1. Compute SDF at side midpoint: s = SDF(x0, (y0+y1)/2)
+The SDF provides the exact distance to the polygon boundary, independent of vertex coordinates.
 
-2. If s < 0 (inside):
-   d_max = min(x0 - minx, abs(s))
-   Else:
-   d_max = x0 - minx
-```
+#### Expansion Bound Computation
 
-The bound `abs(s)` uses actual distance to boundary, not vertex-coordinate gap.
+Consider expanding the left side of rectangle $R = [x_0, x_1] \times [y_0, y_1]$ by distance $d$. Let $m = (x_0, (y_0 + y_1)/2)$ be the midpoint of the left edge.
 
-#### Step 3: Binary Search
+Evaluate $s = \phi(m)$:
 
-```
-d = 0
-for step in 1 to 10:
-    mid = (d + d_max) / 2
-    if polygon.covers(box(x0 - mid, y0, x1, y1)):
-        d = mid
-    else:
-        d_max = mid
-```
+- If $s < 0$ (midpoint is inside), the expansion is bounded by both the polygon edge and the bounding box:
+  
+  $$d_{\text{max}} = \min(x_0 - \text{minx}, |s|)$$
 
-Repeat for right, bottom, top. Run 3 iterations (coordinate ascent).
+- If $s \geq 0$ (midpoint is outside), expansion is bounded only by the bounding box:
+  
+  $$d_{\text{max}} = x_0 - \text{minx}$$
+
+This bound uses the actual distance to the boundary $|s|$, not an approximation from vertex-coordinate gaps.
+
+#### Binary Search Refinement
+
+To find the maximum expansion distance maintaining containment, perform binary search over $d \in [0, d_{\text{max}}]$:
+
+$$d^* = \max \{ d \in [0, d_{\text{max}}] : P \supseteq [x_0 - d, x_1] \times [y_0, y_1] \}$$
+
+The binary search evaluates containment at each step using the polygon boundary representation (10 iterations provides sufficient precision).
+
+Repeat this process for all four sides (left, right, bottom, top). Run three iterations of coordinate ascent to jointly optimize all sides simultaneously, as expanding one side may enable further expansion on others.
 
 ---
 
 ### SDF-Based Containment Certification
 
-#### Step 1: Compute Maximum SDF Within Rectangle
+After expansion, verify strict containment using the SDF.
 
-```
-SDF_max = -infinity
-For each of 4 corners:
-    SDF_max = max(SDF_max, SDF(corner))
-For each of 4 edge midpoints:
-    SDF_max = max(SDF_max, SDF(midpoint))
-```
+#### Maximum SDF Evaluation
 
-Eight queries total, O(1) with respect to polygon size.
+Compute the maximum SDF value over the rectangle interior:
 
-#### Step 2: Decision
+$$\phi_{\text{max}} = \max_{p \in R} \phi(p)$$
 
-```
-If SDF_max <= epsilon (1e-7):
-    Rectangle is contained
-    
-Else:
-    shrink = SDF_max + 2*epsilon
-    If shrink > 0.20 × min(half_width, half_height):
-        Reject
-    Else:
-        Reduce dimensions by shrink
-        Re-verify SDF_max <= epsilon
-        If passes: return shrunk rectangle
-        Else: reject
-```
+Since the SDF is continuous and the rectangle is convex, the maximum occurs at one of the boundary points. We sample the four corners and the midpoints of each edge (eight samples total):
 
-The shrink guarantees containment by moving all points inward by at least |SDF_max|.
+$$\phi_{\text{max}} \approx \max \{ \phi(c_i) : i = 1,\ldots,8 \}$$
 
----
+This is O(1) with respect to polygon size.
 
-## Algorithm Families in LIRiAP
+#### Certification Decision
 
-### Approximation Family
-- Heuristic edge-direction analysis
-- Grid-based search with refinement
-- No containment guarantee
+- If $\phi_{\text{max}} \leq \epsilon$ (where $\epsilon = 10^{-7}$), the rectangle is certified as strictly contained.
+- Otherwise, apply symmetric shrinkage by $\delta = \phi_{\text{max}} + 2\epsilon$:
+  
+  $$R' = R \oplus (-\delta)$$
 
-### Skeleton Family
-- Medial-axis skeleton decomposition for seed generation
-- SDF-guided boundary expansion
-- BCRS-free alternative
-- Best-effort fallback when strict fails
+  where $\oplus$ denotes Minkowski subtraction (shrink by $\delta$ on all sides).
 
-### BCRS Family (Historical)
-- Boundary-coordinate raster solve (BCRS)
-- Uses polygon vertex coordinates as grid lines
-- SDF-guided boundary expansion
-- Novel contributions in variable-pitch LRH and coordinate-ascent fitting
+- If $\delta > 0.2 \times \min(\text{width}, \text{height}) / 2$, reject the rectangle (excessive shrinkage).
+- Otherwise, re-verify $\phi_{\text{max}} \leq \epsilon$ on $R'$. If it passes, return the shrunk rectangle; otherwise, reject.
 
-### Axis-Aligned LIR
-- Exact solvers for fixed-orientation
-- Alt/Amenta for convex polygons
-- Daniels et al. vertex-grid for general polygons
-- Vertex-coordinate precision
-
-## Practical Considerations
-
-### Polygon Complexity
-- Low vertex count (<100): Exact methods feasible
-- Medium vertex count (100-1000): Grid-based methods appropriate
-- High vertex count (>1000): Need downsampling or approximation
-
-### Containment Guarantees
-- Approximation: No guarantee
-- Skeleton: Strict when certification passes
-- BCRS: Strict when certification passes
-- Axis-Aligned: Exact (vertex-coordinate precision)
-
-### Performance Tradeoffs
-- Speed vs. accuracy
-- Strictness vs. always-return
-- Single-threaded vs. parallel
+The shrink distance $\delta$ guarantees containment because all interior points are at least $\phi_{\text{max}}$ from the boundary, and shrinking by $\phi_{\text{max}} + 2\epsilon$ ensures a safety margin.
 
 ---
 

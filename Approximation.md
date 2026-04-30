@@ -63,7 +63,7 @@ flowchart TD
 
 ## Semantics
 
-**Approximation algorithms are NOT strict containment solvers.** The rectangle can violate containment in difficult cases. Use these for:
+**Approximation algorithms are NOT strict containment solvers.** In not dense grid they will often violate. Use these for:
 - Quick candidate finding
 - Exploratory analysis
 - Initial screening before using Skeleton/BCRS

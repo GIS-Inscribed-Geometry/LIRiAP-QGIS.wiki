@@ -15,8 +15,8 @@ The Axis-Aligned LIR algorithm solves the Largest Inscribed Rectangle problem un
 flowchart TD
     A[Input polygon] --> B[Detect polygon type]
     B --> C{Convex, no holes?}
-    C -- Yes --> D[Alt/Amenta O(n²) solver]
-    C -- No --> E[Daniels et al. vertex-grid solver]
+    C -- Yes --> D[Alt/Amenta solver]
+    C -- No --> E[Daniels et al solver]
     D --> F[Epsilon-inset certification]
     E --> F
     F --> G[Apply max_ratio constraint]
