@@ -18,12 +18,12 @@ Measured by `tests/benchmark_fill_rate.py`. The parameter column states what the
 
 | Algorithm | Script parameters | Mean % | Median % | Min % | Max % | Std % |
 |-----------|-------------------|--------|----------|-------|-------|-------|
-| Axis-Aligned LIR | AXIS_ANGLE=0, GRID_FINE=500, MAX_RATIO=0, ALWAYS_RETURN=True | 36.29 | 35.65 | 3.41 | 94.97 | 17.65 |
+| Axis-Aligned LIR | AXIS_ANGLE=0, GRID_FINE=500, MAX_RATIO=0, ALWAYS_RETURN=True | 36.48 | 36.61 | 3.41 | 94.97 | 17.61 |
 | Skeleton | TOP_K=5, MAX_RATIO=0 | 54.99 | 52.68 | 8.12 | 97.79 | 21.27 |
 | BCRS Fast | TOP_K=3, MAX_RATIO=0 | 55.27 | 53.24 | 7.62 | 97.52 | 20.09 |
 | BCRS | TOP_K=3, MAX_RATIO=0 | 55.74 | 53.81 | 7.68 | 97.52 | 20.16 |
 
-All rows are the 16 October 2026 run. The Skeleton row moved when `GRID_FINE` was wired to the fast path. The Axis-Aligned row moved when the convex path started comparing the sampling sweep against the vertex grid and keeping the larger result. The BCRS Fast and BCRS rows reproduce the April 2026 values.
+All rows are the 16 October 2026 run. The Skeleton row moved when `GRID_FINE` was wired to the fast path. The Axis-Aligned row moved when the convex path started comparing the sampling sweep against the vertex grid and keeping the larger result, and again when the grid learned to accept a rectangle that is inscribed exactly. The BCRS Fast and BCRS rows reproduce the April 2026 values.
 
 Historical estimates recorded in the README (marked with the about sign there, not reproduced here):
 

@@ -48,11 +48,13 @@ The worker dispatches on polygon topology through `_detect_polygon_type`. The so
 
 For convex polygons, the optimal axis-aligned rectangle has its bottom and top sides tangent to the polygon boundary, and each contact lands at a vertex y-coordinate.
 
-The worker runs the sampling sweep and the Daniels vertex grid for every convex polygon that is not a triangle. It keeps the sweep result only when the sweep area is larger and the polygon covers the rectangle. The sweep samples a fixed set of y levels, so it underestimates: on a regular 20-gon it returns 0.63 of the grid area. When the grid returns nothing, the worker runs the Alt et al. solver:
+The worker runs the sampling sweep and the Daniels vertex grid for every convex polygon that is not a triangle. It keeps the sweep result only when the sweep area is larger and the polygon covers the rectangle. The sweep samples a fixed set of y levels, so it underestimates: on a regular 20-gon it returns 0.63 of the grid area. When the grid returns nothing, the worker runs the Alt et al. solver, which:
 
 - Enumerates all O(n^2) pairs of vertex y-coordinates as (y_lo, y_hi) candidates.
 - Computes the horizontal polygon chord intersection at each level.
 - Takes the maximum-width rectangle.
+
+A rectangle inscribed exactly touches the polygon boundary, and GEOS can reject the same tangent cell on one build and accept it on another. The grid therefore accepts a cell, or a candidate rectangle, when the uncovered sliver stays below 1e-9 of its area, and the certification inset removes that sliver. Before this rule the same diamond returned 0, 12.5, 25 or 50 across coordinate changes of 1e-13.
 
 Polygons with fewer than 4 unique y-values fall through to the vertex-grid solver, which handles those cases with the midpoint-augmented grid.
 

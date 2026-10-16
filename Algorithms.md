@@ -28,7 +28,7 @@ The numbers in this section are records from the README benchmark run, not fresh
 | BCRS Fast | 1 | 7.21 | about 53.5 (estimate) | README record |
 | Skeleton | 1 | 8.41 | not recorded | README record |
 | BCRS | 1 | 10.82 | about 54.0 (estimate) | README record |
-| Axis-Aligned LIR | n/a | 11.81 | 36.29 | `tests/benchmark_fill_rate.py`, 290 features |
+| Axis-Aligned LIR | n/a | 11.81 | 36.48 | `tests/benchmark_fill_rate.py`, 290 features |
 | BCRS Fast | 3 | 15.54 | 55.27 | fill run: `tests/benchmark_fill_rate.py` |
 | Skeleton | 3 | 24.64 | not measured | README record |
 | Skeleton | 5 | not recorded | 54.99 | fill run: `tests/benchmark_fill_rate.py` |
