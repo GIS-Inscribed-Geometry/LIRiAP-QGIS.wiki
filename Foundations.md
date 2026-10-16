@@ -16,7 +16,7 @@ Given a simple polygon $P$ (possibly with holes), find the rectangle $R$ of maxi
 
 ### Axis-Aligned Case
 
-For axis-aligned rectangles, Daniels et al. (1997) proved that the optimal rectangle always has at least two sides determined by vertex coordinates of the polygon. This enables efficient exact solvers built on vertex-coordinate grids. For convex polygons without holes, the solver tries the output-sensitive sweep first for every polygon that is not a triangle. It falls back to the Alt et al. vertex-pair enumeration when the sweep certifies nothing.
+For axis-aligned rectangles, Daniels et al. (1997) proved that the optimal rectangle always has at least two sides determined by vertex coordinates of the polygon. This enables efficient exact solvers built on vertex-coordinate grids. For convex polygons without holes, the worker runs the sampling sweep as a candidate and the vertex grid as the competing solver, and it keeps the larger result. It falls back to the Alt et al. vertex-pair enumeration when the grid returns nothing.
 
 ### Rotated Case
 

@@ -15,10 +15,10 @@ The Axis-Aligned LIR algorithm solves the Largest Inscribed Rectangle problem un
 flowchart TD
     A[Input polygon] --> B[Detect polygon type]
     B --> C{Convex and no holes?}
-    C -- Yes --> D[Output-sensitive sweep]
-    D --> D2{Sweep certifies a rectangle?}
+    C -- Yes --> D[Sweep candidate and vertex grid]
+    D --> D2{Sweep larger and polygon covers it?}
     D2 -- Yes --> F[Epsilon-inset certification]
-    D2 -- No --> D3[Alt et al solver: vertex-pair enumeration]
+    D2 -- No --> D3[Grid result, then Alt et al. when the grid is empty]
     D3 --> F
     C -- No --> E[Daniels et al solver: vertex-coordinate grid]
     E --> E2{Grid above 500 cells on an axis?}
@@ -39,7 +39,7 @@ The worker dispatches on polygon topology through `_detect_polygon_type`. The so
 
 | Polygon Type | Solver | Complexity | Guarantee |
 |--------------|--------|------------|-----------|
-| Convex, no holes | Output-sensitive sweep (Chung et al. 2025), then Alt et al. | O(n log n + n/h), then O(n^2) | Exact, vertex-pair enumeration in the fallback |
+| Convex, no holes | Sampling sweep (Chung et al. 2025) as a candidate, then Daniels et al. | O(n log n + n/h) for the candidate, then O(n^2) | Exact at vertex-coordinate precision; the sweep wins only when it is larger |
 | Convex with holes | Daniels et al. | O(n^2) | Exact, vertex-coordinate grid |
 | Concave, no holes | Daniels et al. | O(n^2) | Exact, vertex-coordinate grid |
 | Concave with holes | Daniels et al. | O(n^2) | Exact, vertex-coordinate grid |
@@ -48,7 +48,7 @@ The worker dispatches on polygon topology through `_detect_polygon_type`. The so
 
 For convex polygons, the optimal axis-aligned rectangle has its bottom and top sides tangent to the polygon boundary, and each contact lands at a vertex y-coordinate.
 
-The worker tries the output-sensitive sweep first for every convex polygon that is not a triangle. When the sweep certifies nothing, the worker falls back to the Alt et al. solver:
+The worker runs the sampling sweep and the Daniels vertex grid for every convex polygon that is not a triangle. It keeps the sweep result only when the sweep area is larger and the polygon covers the rectangle. The sweep samples a fixed set of y levels, so it underestimates: on a regular 20-gon it returns 0.63 of the grid area. When the grid returns nothing, the worker runs the Alt et al. solver:
 
 - Enumerates all O(n^2) pairs of vertex y-coordinates as (y_lo, y_hi) candidates.
 - Computes the horizontal polygon chord intersection at each level.
