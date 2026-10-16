@@ -1,14 +1,17 @@
 # Programmatic Usage
 
-Call worker functions directly from Python code without QGIS.
+Call worker functions directly from Python without QGIS.
 
 ## Basic Usage Pattern
 
-All worker modules share a common pattern:
-1. Import the worker module
-2. Prepare geometry as WKB bytes
-3. Call the worker function with parameters
-4. Process results
+The worker modules share a common pattern:
+
+1. Import the worker module with the pack directory on `sys.path`.
+2. Prepare the geometry as WKB bytes.
+3. Call the worker function with a single argument tuple.
+4. Check for `None` before using the result.
+
+The workers use flat module names. Each algorithm module inserts its own directory on `sys.path` before the worker import, so the imports resolve in both install paths.
 
 ## Approximation Standard
 
@@ -17,25 +20,18 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "LIRiAP_pack"))
 
-from approximation_standard_worker import process_feature
+from approximation_standard_worker import _worker_process_feature
 from shapely.wkb import dumps as wkb_dumps
 from shapely.geometry import Polygon
 
-# Prepare input
 polygon = Polygon([(0,0), (10,0), (10,5), (5,5), (5,10), (0,10)])
 wkb_bytes = bytes(wkb_dumps(polygon))
 
-params = (
-    40,          # grid_coarse 
-    100,         # grid_fine
-    5.0,         # angle_step
-    1.6,         # max_ratio
-    None,        # buffer_value
-    False,       # use_buffer
-)
+# (feat_id, wkb, angle_step, grid_steps_coarse, grid_steps_fine,
+#  max_ratio, buf_enabled, buf_value)
+args = (1, wkb_bytes, 5.0, 40, 100, 1.6, False, -0.5)
 
-# Call worker
-result = process_feature((1, wkb_bytes, *params))
+result = _worker_process_feature(args)
 
 # Result: (feat_id, wkt, area, angle, ratio) or None
 if result:
@@ -43,16 +39,24 @@ if result:
     print(f"Area: {area}, Angle: {angle}, Ratio: {ratio}")
 ```
 
+`buf_enabled` and `buf_value` are the worker names for the `REFINE_BUFFER` and `REFINE_BUFFER_VALUE` parameters.
+
 ## Approximation Fast
+
+`approximation_fast_worker.process_slice` processes a slice of a job list.
 
 ```python
 from approximation_fast_worker import process_slice
 
-job_array = [
-    (feat_id, wkb_bytes, *params),
-    ...
-]
-results, _ = process_slice(job_array, 0, len(job_array), params)
+job_array = [(feat_id, wkb_bytes), ...]
+
+results = process_slice(
+    job_array,
+    0, len(job_array),
+    5.0, 40, 100, 1.6, False, -0.5,
+)
+
+# Result: {feat_id: (wkt, area, angle, ratio)}
 ```
 
 ## Skeleton
@@ -60,50 +64,55 @@ results, _ = process_slice(job_array, 0, len(job_array), params)
 ```python
 from skeleton_worker import _worker_process_feature
 from shapely.wkb import dumps as wkb_dumps
+from shapely.geometry import Polygon
 
 polygon = Polygon([(0,0), (10,0), (10,5), (5,5), (5,10), (0,10)])
 wkb_bytes = bytes(wkb_dumps(polygon))
 
-# Parameters: (feat_id, wkb, angle_step, grid_coarse, grid_fine, max_ratio, buf_enabled, buf_value, top_k, always_return)
-args = (1, wkb_bytes, 5.0, 40, 40, 0.0, False, 0.0, 5, True)
+# (feat_id, wkb, angle_step, grid_coarse, grid_fine, max_ratio,
+#  buf_enabled, buf_value, top_k, always_return)
+args = (1, wkb_bytes, 5.0, 40, 120, 1.6, False, -0.5, 3, True)
 
 result = _worker_process_feature(args)
 
-# Result: (feat_id, wkt, area, angle, ratio, rank, s2_gain, best_effort) or None
+# Result: (feat_id, wkt, area, angle, ratio, rank, gain, best_effort) or None
 ```
 
 ## BCRS
 
 ```python
-from bcrs_worker import process_feature
+from bcrs_worker import _worker_process_feature
 from shapely.wkb import dumps as wkb_dumps
+from shapely.geometry import Polygon
 
 polygon = Polygon([(0,0), (10,0), (10,5), (5,5), (5,10), (0,10)])
 wkb_bytes = bytes(wkb_dumps(polygon))
 
-params = (
-    40,          # grid_coarse
-    120,         # grid_fine
-    5.0,         # angle_step
-    3,           # top_k
-    1.6,         # max_ratio
-    True,        # always_return
-    False,       # use_buffer
-    -0.5,        # buffer_value
-)
+# (feat_id, wkb, angle_step, grid_coarse, grid_fine, max_ratio,
+#  buf_enabled, buf_value, top_k, always_return)
+args = (1, wkb_bytes, 5.0, 40, 120, 1.6, False, -0.5, 3, True)
 
-result = process_feature((1, wkb_bytes, *params))
+result = _worker_process_feature(args)
 
-# Result: (feat_id, wkt, area, angle, ratio, cand_rank, s2_gain, s4_gain, s5_gain, best_effort) or None
+# Result: (feat_id, wkt, area, angle, ratio, cand_rank, s2_gain, best_effort) or None
 ```
 
 ## BCRS Fast
 
-```python
-from bcrs_fast_worker import process_feature
+BCRS Fast uses the same interface as BCRS. `bcrs_fast_worker.process_slice` processes a job list:
 
-# Same interface as BCRS
-result = process_feature((1, wkb_bytes, *params))
+```python
+from bcrs_fast_worker import process_slice
+
+job_array = [(feat_id, wkb_bytes), ...]
+
+results, best_effort_count = process_slice(
+    job_array,
+    0, len(job_array),
+    5.0, 40, 120, 1.6, False, -0.5, 3, True,
+)
+
+# results: {feat_id: (wkt, area, angle, ratio, cand_rank, s2_gain, best_effort)}
 ```
 
 ## Axis-Aligned LIR
@@ -116,21 +125,16 @@ from shapely.geometry import Polygon
 polygon = Polygon([(0,0), (10,0), (10,5), (5,5), (5,10), (0,10)])
 wkb_bytes = bytes(wkb_dumps(polygon))
 
-params = (
-    0.0,         # axis_angle (degrees)
-    120,         # grid_fine (fallback)
-    1.6,         # max_ratio
-    False,       # use_buffer
-    -0.5,        # buffer_value
-    True,        # always_return
-)
+# (feat_id, wkb, axis_angle, grid_fine, max_ratio,
+#  buf_enabled, buf_value, always_return)
+args = (1, wkb_bytes, 0.0, 500, 1.6, False, -0.5, True)
 
-result = _worker_process_feature((1, wkb_bytes, *params))
+result = _worker_process_feature(args)
 
 # Result: (feat_id, wkt, area, axis_angle, poly_type, ratio, best_effort) or None
 ```
 
-## Using Exact Solvers Directly (Axis-Aligned)
+## Using the Exact Solvers Directly
 
 ```python
 from axis_aligned_lir_worker import (
@@ -140,76 +144,54 @@ from axis_aligned_lir_worker import (
 )
 from shapely.geometry import Polygon
 
-# Create polygon
 hexagon = Polygon([
     (10, 0), (5, 8.66), (-5, 8.66),
     (-10, 0), (-5, -8.66), (5, -8.66)
 ])
 
-# Detect type
 poly_type = _detect_polygon_type(hexagon)
-# Returns: 'convex_no_holes', 'convex_with_holes', 
-#          'concave_no_holes', 'concave_with_holes'
+# One of: 'convex_no_holes', 'convex_with_holes',
+#         'concave_no_holes', 'concave_with_holes'
 
-# Solve based on type
-if poly_type == 'convex_no_holes':
-    rect = _exact_solve_convex(
-        hexagon, 
-        max_ratio=1.6,
-        always_return=True,
-        use_buffer=False,
-        buffer_value=-0.5
-    )
+if poly_type == "convex_no_holes":
+    rect, area = _exact_solve_convex(hexagon, 1.6)
 else:
-    rect = _exact_solve_vertex_grid(
-        hexagon,
-        max_ratio=1.6,
-        always_return=True,
-        use_buffer=False,
-        buffer_value=-0.5
-    )
+    rect, area = _exact_solve_vertex_grid(hexagon, poly_type, 1.6)
 
-if rect:
-    print(f"Area: {rect.area}")
+if rect is not None:
+    print(f"Area: {area}")
 ```
 
-## Sliced Execution (Fast Variants)
-
-For processing multiple features efficiently:
-
-```python
-from approximation_fast_worker import process_slice
-
-job_array = []
-for feat_id, polygon in enumerate(polygons):
-    wkb = bytes(wkb_dumps(polygon))
-    job_array.append((feat_id, wkb, *shared_params))
-
-# Process in parallel-friendly slices
-results, best_effort_count = process_slice(
-    job_array, 
-    start=0, 
-    end=len(job_array), 
-    shared_params=shared_params
-)
-```
+Both exact solvers return a `(rectangle, area)` pair, or `(None, 0.0)` on failure.
 
 ## Error Handling
 
 Workers return `None` for invalid inputs:
-- Empty geometry
-- Invalid parameters
-- Certification failures (when ALWAYS_RETURN=False)
 
-Always check for `None` before accessing results.
+- Empty geometry.
+- Invalid parameters.
+- Certification failures when the best-effort path is disabled.
 
-## Parameter Tuples by Algorithm
+Always check for `None` before accessing the result.
 
-| Algorithm | Params Length | Key Parameters |
-|-----------|---------------|----------------|
-| Approx Standard | 6 | grid_coarse, grid_fine, angle_step, max_ratio |
-| Approx Fast | 6 | Same as Standard |
-| Skeleton | 10 | top_k, angle_step, grid_coarse, grid_fine, max_ratio, buf_enabled, buf_value, always_return |
-| BCRS | 10 | Same as Skeleton |
-| BCRS Fast | 10 | Same as Skeleton |
-| Axis-Aligned | 6 | axis_angle, grid_fine, max_ratio, use_buffer, buffer_value, always_return |
+## Worker Argument Tuples
+
+The tuple starts with `(feat_id, wkb_bytes)`. The extra elements are listed per worker:
+
+| Worker | Extra parameters |
+|--------|------------------|
+| approximation_standard_worker | angle_step, grid_steps_coarse, grid_steps_fine, max_ratio, buf_enabled, buf_value |
+| approximation_fast_worker | same as Approximation Standard |
+| skeleton_worker | angle_step, grid_coarse, grid_fine, max_ratio, buf_enabled, buf_value, top_k, always_return |
+| bcrs_worker | same as Skeleton |
+| bcrs_fast_worker | same as Skeleton |
+| axis_aligned_lir_worker | axis_angle, grid_fine, max_ratio, buf_enabled, buf_value, always_return |
+
+---
+
+**Navigation**
+
+- [Home](Home) | [Installation](Installation)
+- [Algorithms](Algorithms) | [Approximation](Approximation) | [Skeleton](Skeleton) | [BCRS](BCRS) | [Axis-Aligned](Axis-Aligned)
+- [Complexity](Complexity) | [Foundations](Foundations) | [Performance](Performance)
+- [Parameters](Parameters) | [Folder Layout](Folder-Layout) | [Usage](Usage)
